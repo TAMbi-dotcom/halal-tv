@@ -233,7 +233,9 @@ def note_over_app(d):
             png = d.adb("exec-out", "screencap", "-p", binary=True)
             try: corner = Image.open(io.BytesIO(png)).convert("RGB").crop((1200, 0, 1920, 260))
             except Exception: continue
-            gold = sum(1 for r, g, b in corner.getdata() if abs(r - 236) < 14 and abs(g - 201) < 14 and abs(b - 128) < 20)
+            if i % 8 == 4: (OUT / f"11-over-{i}.png").write_bytes(png)
+            # the line's gold (236, 201, 128), also seen through: Android 12 draws such a window at 80%
+            gold = sum(1 for r, g, b in corner.getdata() if r > 165 and 22 <= r - g <= 44 and 46 <= g - b <= 84)
             if gold > 60: seen += 1; (OUT / f"11-note-{seen}.png").write_bytes(png)
             time.sleep(0.4)
         check("a prayer line shows over another app", seen >= 5, f"in {seen} pictures of 34")
