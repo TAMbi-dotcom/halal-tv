@@ -26,9 +26,9 @@
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
-    <!-- The Home button watch (FireHome.kt): lets the app see the TV's own home come forward, on TVs whose
-         Home button opens it whatever the default home is. The person switches it on in the TV's settings
-         (Usage access), or the installer does over ADB. -->
+    <!-- The Home button, the second way (FireHome.kt): lets the app see the TV's own home come forward, on the few
+         TVs that open it without saying so (HomeKey.kt is the first way and needs no right). The person
+         switches it on in the TV's settings (Usage access), or the installer does over ADB. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     <!-- Updates in one press (Update.kt): Android's own installer, which asks the person first. -->
@@ -128,8 +128,9 @@
                 android:value="Local-network server for a phone remote control of this TV" />
         </service>
 
+        <!-- Early in the queue after a restart: a box whose own home opens first gets this one right behind it. -->
         <receiver android:name=".BootReceiver" android:exported="true">
-            <intent-filter>
+            <intent-filter android:priority="999">
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>

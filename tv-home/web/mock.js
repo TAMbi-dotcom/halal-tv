@@ -41,7 +41,7 @@
 //                       apps=ru-clean: answered with yes, so those apps are off the home)
 //   cards=1             custom cards (home.custom_cards): three sample cards at the end of the row
 //   welcome=1           Halal TV's first run (welcome.js) with a pretend TV app: welcome=google is a Google TV,
-//                       whose Home button needs the two switches; tz=Europe/Moscow and country=RU: where the TV
+//                       whose Home button needs one switch; welcome=old a box with Android 9, which needs none; tz=Europe/Moscow and country=RU: where the TV
 //                       stands; on "Press Home on the remote", the H key is the Home button
 //   update=1            Home settings, Updates, with a pretend 0.4 waiting (update=latest: none
 //                       newer; update=allow: the TV has not let Home install apps yet;
@@ -136,12 +136,13 @@
   // ---------- the TV app's side of the welcome (on-tv HomeActivity, Native), for ?welcome= ----------
   if (arg("welcome")) {
     var rights = { usage: false, overlay: arg("overlay") === "1" }, works = false, phones = 0, waiting = false;
-    var google = arg("welcome") === "google";
+    var google = arg("welcome") === "google", old = arg("welcome") === "old";
     var stepTo = function (s) { if (window.tv && window.tv.homeStep) window.tv.homeStep(s); };
     window.MOCK_TVOS = {
       facts: function () { return JSON.stringify({ sdk: 34, brand: "Preview", model: "Preview", ram: 2048, cores: 4, weak: false, timezone: arg("tz") || "Europe/Istanbul", country: arg("country") || "" }); },
       homeState: function () { return works ? "held" : "ask"; },
-      home: function () { return JSON.stringify({ on: works, held: works, works: works, usage: rights.usage, overlay: rights.overlay, overlay_needed: true, watch: false, way: "role", google_tv: google }); },
+      home: function () { return JSON.stringify({ on: works, held: works, works: works, usage: rights.usage, overlay: rights.overlay, overlay_needed: !old, watch: false, way: old ? "press" : "role",
+        google_tv: google, keeps: google || old, ready: old || rights.overlay, heard: true, notes_ask: !old && !rights.overlay }); },
       requestHome: function () { waiting = true; setTimeout(function () { stepTo("press"); }, 400); return true; },
       openAccess: function (which) { setTimeout(function () { rights[which] = true; if (window.tv) window.tv.resume(); }, 900); return true; },
       leaveHome: function () { works = false; return true; },

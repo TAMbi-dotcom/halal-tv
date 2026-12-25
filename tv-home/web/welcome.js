@@ -12,7 +12,7 @@
 
   var C = null, el = null, on = false, ORDER = ["lang", "city", "times", "home", "notes", "stream", "done"];
   var step = "", foc = 0, opts = [], input = null, pollT = null, waitT = null, nextT = null, geoT = null, ticket = 0;
-  var find = { on: false, q: "", list: [], busy: false, net: true }, homeAt = "", homeFacts = {}, notesOk = false, link = null, linkKey = "", updOn = true;
+  var find = { on: false, q: "", list: [], busy: false, net: true }, lastCity = null, homeAt = "", homeFacts = {}, notesOk = false, link = null, linkKey = "", updOn = true;
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
@@ -35,7 +35,7 @@
 
   function needed(s) {
     if (s === "home") return !!(C.tv && C.tv.requestHome) && call("homeState") === "ask" || homeAt === "done" && step === "home";
-    if (s === "notes") return !!(C.tv && C.tv.openAccess) && (!json("home").overlay || step === "notes");
+    if (s === "notes") return !!(C.tv && C.tv.openAccess) && (!!json("home").notes_ask || step === "notes");
     if (s === "stream") return C.streaming().length > 0;
     return true;
   }
@@ -165,7 +165,7 @@
   }
   function sideHTML() {
     if (step === "lang") return HELLO;
-    if (step === "city") { var o = opts[foc]; return timesCard(o && o.city ? o.city : C.place()); }
+    if (step === "city") { var o = opts[foc]; if (o && o.city) lastCity = o.city; return timesCard(lastCity || C.place()); }
     if (step === "times") return timesCard(C.place(), true);
     if (step === "home") return remote(homeAt);
     if (step === "notes") return film();
@@ -176,16 +176,20 @@
 
   // ---------------------------------------------------------------- the left side: words and choices
 
+  function over(v) { var p = C.ST.prayer && typeof C.ST.prayer === "object" ? C.ST.prayer : {}; p.over = v; C.ST.prayer = p; C.save(); }
+
   // Android's question, or the person's own Home press, comes back through homeStep().
   function startHome() {
     homeFacts = json("home");
-    // Google TV and a home the watch has to bring back: the two switches come first, there is nothing to test before
-    if (homeFacts.google_tv && !ready()) { homeAt = "help"; foc = 0; render(true); return; }
+    // This TV keeps the button for its own home, and the switch that lets ours come back is still off: that first
+    if (homeFacts.keeps && !ready()) { homeAt = "help"; foc = 0; render(true); return; }
     call("requestHome");
     clearTimeout(waitT);
     waitT = setTimeout(function () { if (on && step === "home" && homeAt === "") { homeAt = "press"; foc = -1; render(true); } }, 6000);
   }
-  function ready() { return !!homeFacts.usage && (!homeFacts.overlay_needed || !!homeFacts.overlay); }
+  function ready() { return !!homeFacts.ready; }
+  // The second way, usage access: only where the first one was allowed and the button still went elsewhere without this app hearing it.
+  function second() { return ready() && !homeFacts.heard; }
   function homeStep(s) {
     if (!on || step !== "home") return false;
     clearTimeout(waitT);
@@ -199,7 +203,7 @@
 
   function head() {
     if (step === "lang") return [w("hello"), w("hello_sub")];
-    if (step === "home" && homeAt === "press") return [w("press"), w("press_sub")];
+    if (step === "home" && homeAt === "press") return [w("press"), w(homeFacts.keeps ? "press_keeps" : "press_sub")];
     if (step === "home" && homeAt === "help") return [w("help"), w("help_sub")];
     if (step === "home" && homeAt === "done") return [w("home_ok"), ""];
     if (step === "notes" && notesOk) return [w("notes_ok"), ""];
@@ -230,15 +234,16 @@
       if (homeAt === "done") return [{ label: w("next"), main: true, act: next }];
       if (homeAt === "press") return [{ label: w("leave"), act: next }];
       if (homeAt === "help") {
-        var list = [{ label: w("usage"), value: homeFacts.usage ? "✓" : w("open"), act: function () { call("openAccess", "usage"); } }];
-        if (homeFacts.overlay_needed) list.push({ label: w("overlay"), value: homeFacts.overlay ? "✓" : w("open"), act: function () { call("openAccess", "overlay"); } });
+        var list = [];
+        if (homeFacts.overlay_needed) list.push({ label: w("overlay"), value: homeFacts.overlay ? "✓" : w("open"), main: !homeFacts.overlay, act: function () { call("openAccess", "overlay"); } });
+        if (second()) list.push({ label: w("usage"), value: homeFacts.usage ? "✓" : w("open"), act: function () { call("openAccess", "usage"); } });
         return list.concat([{ label: w("test"), main: ready(), act: function () { homeAt = ""; call("requestHome"); } }, { label: w("leave"), act: next }]);
       }
       return [{ label: w("home_yes"), main: true, act: startHome }, { label: w("later"), act: function () { C.keep("tvhome.home.asked", 1); next(); } }];
     }
     if (step === "notes") {
       if (notesOk) return [{ label: w("next"), main: true, act: next }];
-      return [{ label: w("notes_yes"), main: true, act: function () { call("openAccess", "overlay"); } }, { label: w("notes_no"), act: next }];
+      return [{ label: w("notes_yes"), main: true, act: function () { over(true); call("openAccess", "overlay"); } }, { label: w("notes_no"), act: function () { over(false); next(); } }];
     }
     if (step === "stream") {
       return [{ label: w("stream_yes"), main: true, act: function () { C.hideStreaming(true); next(); } }, { label: w("stream_no"), act: function () { C.hideStreaming(false); next(); } }];
@@ -362,8 +367,8 @@
     var was = homeFacts;
     homeFacts = json("home");
     if (step === "home" && homeAt === "help") {
-      if (ready() && !(was.usage && (!was.overlay_needed || was.overlay))) { homeAt = ""; call("requestHome"); }   // both on now: straight to the test
-      else { foc = !homeFacts.usage ? 0 : homeFacts.overlay_needed && !homeFacts.overlay ? 1 : 2; refreshList(); }   // on to the switch still missing
+      if (ready() && !was.ready || homeFacts.usage && !was.usage) { homeAt = ""; call("requestHome"); }   // it is on now: straight to the test
+      else refreshList();
     }
     if (step === "notes" && homeFacts.overlay && !notesOk) {
       notesOk = true; foc = 0; render(true);

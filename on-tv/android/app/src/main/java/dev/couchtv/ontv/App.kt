@@ -155,6 +155,7 @@ class BridgeService : Service() {
         if (FireHome.isXiaomi) runCatching { registerReceiver(screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON)) }
         Now.start()
         PrayerNotify.start(this)   // Halal TV: prayer notes over other apps
+        HomeKey.listen(this)       // Halal TV: the Home button on a TV that keeps it for its own home
         Thread {
             runCatching { if (Adb.everAllowed || Adb.paired) Adb.ensure() }
             reenableStockHome()
@@ -209,6 +210,6 @@ class BootReceiver : BroadcastReceiver() {
         if (!Device.isTv(c)) return
         App.startService(c)
         // Xiaomi with "Halal TV in PatchWall's place": after a restart too (the screen-on receiver is not running yet then).
-        if (i.action == Intent.ACTION_BOOT_COMPLETED) FireHome.onScreenOn()
+        if (i.action == Intent.ACTION_BOOT_COMPLETED) { FireHome.onScreenOn(); FireHome.onBoot() }
     }
 }

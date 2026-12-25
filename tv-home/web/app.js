@@ -3355,14 +3355,15 @@
     if (!window.HalalPrayer) return [info("pr-none", "—")];
     var rows = window.HalalPrayer.rows({ ST: ST, save: saveSettings, info: info, head: head, place: WXCFG,
       refresh: function () { renderPrayer(true); } });
-    // the line over YouTube or a film (on-tv PrayerNotify.kt) needs one right only the person can give
-    var app = TV || window.MOCK_TVOS;
-    if (app && app.openAccess && window.HalalPrayer.settings(ST).notify) {
-      var may = false;
-      try { may = !!JSON.parse(app.home()).overlay; } catch (e) {}
-      var at = indexOfKey(rows, "pr-before");
-      rows.splice(at + 1, 0, may ? info("pr-over", t("over_apps"), t("over_ok")) :
-        { kind: "action", key: "pr-over", label: t("over_apps"), sub: t("over_apps_sub"), value: t("over_ask"), act: function () { openWelcome("notes"); } });
+    // the line over YouTube or a film (on-tv PrayerNotify.kt); from Android 11 on it needs one right only the person can give
+    var app = TV || window.MOCK_TVOS, c = window.HalalPrayer.settings(ST);
+    if (app && app.openAccess && c.notify) {
+      var ask = false;
+      try { ask = !!JSON.parse(app.home()).notes_ask; } catch (e) {}
+      var over = function (v) { var p = ST.prayer && typeof ST.prayer === "object" ? ST.prayer : {}; p.over = v; ST.prayer = p; saveSettings(); renderPrayer(true); };
+      rows.splice(indexOfKey(rows, "pr-before") + 1, 0, ask && c.over ?
+        { kind: "action", key: "pr-over", label: t("over_apps"), sub: t("over_apps_sub"), value: t("over_ask"), act: function () { openWelcome("notes"); } } :
+        { kind: "toggle", key: "pr-over", label: t("over_apps"), sub: t("over_apps_sub"), value: t(c.over ? "on" : "off"), act: function () { over(!c.over); if (!c.over && ask) openWelcome("notes"); } });
     }
     return rows;
   }
@@ -3452,7 +3453,9 @@
 
   function languageRows() {
     var L = window.I18N;
-    var rows = L ? L.langs.map(function (l) {
+    // Halal TV: its own readers' languages first, the rest as they come
+    var first = ["ru", "ar", "tr", "en"], at = function (l) { var i = first.indexOf(l.id); return i < 0 ? 9 : i; };
+    var rows = L ? L.langs.slice().sort(function (a, b) { return at(a) - at(b); }).map(function (l) {
       return { kind: "choice", key: "lang:" + l.id, label: l.name, lang: l.locale, checked: L.lang() === l.id, act: function () {
         ST.lang = l.id; L.set(l.id); saveSettings(); staticText();
         if (CLOCK24 !== clock24()) { CLOCK24 = !CLOCK24; glassShown = ""; clock(); }
@@ -4392,7 +4395,17 @@
   function enterRows() {
     var rows = rowsNow(), i = firstRow(rows);
     if (i < 0) return;
+    if (SECS[SET.sec][0] === "language") rows.forEach(function (r, j) { if (r.checked) i = j; });   // start at the language in use
     SET.col = "rows"; SET.ri = i; SET.keyFocus = rows[i].key;
+  }
+  // The screen's name is one line beside the section's heading: a long one (Russian, German, Czech)
+  // gets smaller letters rather than running into it.
+  function fitTitle(el, text) {
+    if (el.textContent === text && el.style.fontSize) return;
+    el.textContent = text;
+    el.style.fontSize = "";
+    var room = el.clientWidth, wide = el.scrollWidth, size = parseFloat(getComputedStyle(el).fontSize);
+    if (room) el.style.fontSize = (wide > room ? size * room / wide : size).toFixed(1) + "px";
   }
   function leaveRows() {
     if (SET.sub) { SET.keyFocus = SET.sub.back; SET.sub = null; return; }
@@ -4499,7 +4512,7 @@
       if (focusable(rows[SET.ri])) SET.keyFocus = rows[SET.ri].key;
       else SET.col = "secs";
     }
-    $("set-title").textContent = t("set_title");
+    fitTitle($("set-title"), t("set_title"));
     $("set-secs").innerHTML = SECS.map(function (sc, i) {
       var cls = "ssec" + (i === SET.sec ? (SET.col === "secs" ? " focus" : " on") : "");
       return '<div class="' + cls + '"><i>' + ICONS[sc[1]] + "</i><span>" + esc(t("sec_" + sc[0])) + "</span></div>";

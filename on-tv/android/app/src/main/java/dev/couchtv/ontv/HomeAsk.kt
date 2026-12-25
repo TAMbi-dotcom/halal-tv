@@ -16,6 +16,13 @@ object HomeAsk {
     fun readyToAsk(listed: Boolean, msSinceOn: Long, inFront: Boolean): Boolean =
         inFront && ((listed && msSinceOn >= SETTLE_MS) || msSinceOn >= MAX_WAIT_MS)
 
+    /**
+     * Android's choice of a home when several are installed: the one with the highest priority, and it only asks the
+     * person when that is a draw. An app cannot have more than 0; the TV's own home often has. Then there is no
+     * question to ask, and only bringing our home back works (HomeKey.kt). homes: package name to priority.
+     */
+    fun outranked(mine: String, homes: List<Pair<String, Int>>): Boolean = homes.any { it.first != mine && it.second > 0 }
+
     /** ROLE: Android 10 and newer ask with their own screen. PRESS: older ones ask by themselves at the next Home press. */
     enum class Way { ROLE, PRESS }
     fun way(sdk: Int, roleAvailable: Boolean): Way = if (sdk >= 29 && roleAvailable) Way.ROLE else Way.PRESS

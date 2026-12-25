@@ -15,17 +15,19 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONArray
 
 /**
  * Halal TV: the prayer note over whatever is on screen (YouTube, a film, Settings).
  *
  * The home page works the times out (prayer.js, with the method, madhab and offsets chosen in Home
- * settings) and hands this app the next day's notes through POST /api/prayer: [{at: epoch ms,
+ * settings) and hands this app the next eight days' notes through POST /api/prayer: [{at: epoch ms,
  * text}]. BridgeService, which stays running, looks every 15 seconds and shows each note once, for
- * ten seconds, as a small card at the top right, drawn over other apps (the SYSTEM_ALERT_WINDOW
- * permission, which this app gives itself over its own ADB on Connect ADB). While the home itself is
- * on screen the page shows the note, so this stays quiet. No sound.
+ * ten seconds, as a small card at the top right, drawn over other apps ("Display over other apps").
+ * Without that permission: up to Android 10 the same card as a toast, which needs none (so the welcome
+ * does not ask there); newer Androids let an app in the background show plain words only, if at all.
+ * While the home itself is on screen the page shows the note, so this stays quiet. No sound.
  */
 object PrayerNotify {
     private const val KEY = "prayer.schedule"
@@ -36,7 +38,7 @@ object PrayerNotify {
 
     fun save(items: JSONArray) {
         val clean = JSONArray()
-        for (i in 0 until minOf(items.length(), 40)) {
+        for (i in 0 until minOf(items.length(), 120)) {
             val o = items.optJSONObject(i) ?: continue
             val at = o.optLong("at"); val text = o.optString("text").take(120)
             if (at > 0 && text.isNotBlank()) clean.put(org.json.JSONObject().put("at", at).put("text", text))
@@ -73,31 +75,56 @@ object PrayerNotify {
 
     private fun dp(ctx: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt()
 
+    /** Can the card show over other apps as things are? From Android 11 on only with "Display over other apps". */
+    fun mayShow(ctx: Context): Boolean = Settings.canDrawOverlays(ctx) || Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q
+
     fun show(ctx: Context, text: String) {
-        if (!Settings.canDrawOverlays(ctx)) { Log.i(TAG, "prayer note not shown: no permission to draw over apps"); return }
-        val wm = ctx.getSystemService(WindowManager::class.java) ?: return
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(ctx, 18f), dp(ctx, 12f), dp(ctx, 22f), dp(ctx, 12f))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(ctx, 18f).toFloat()
-                setColor(Color.argb(232, 14, 18, 30))
-                setStroke(dp(ctx, 1f), Color.argb(150, 236, 201, 128))
-            }
-            addView(TextView(ctx).apply {
-                this.text = "☾"
-                setTextColor(Color.rgb(236, 201, 128))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-                setPadding(0, 0, dp(ctx, 12f), 0)
-            })
-            addView(TextView(ctx).apply {
-                this.text = text
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-            })
+        when {
+            Settings.canDrawOverlays(ctx) -> overlay(ctx, text)
+            mayShow(ctx) -> toast(ctx, text)
+            else -> runCatching { Toast.makeText(ctx, "☾  $text", Toast.LENGTH_LONG).show() }
         }
+    }
+
+    /** A toast stays 3.5 seconds: three in a row make the ten of the card. */
+    @Suppress("DEPRECATION")
+    private fun toast(ctx: Context, text: String) = main.post {
+        runCatching {
+            repeat(3) {
+                Toast(ctx).apply {
+                    view = card(ctx, text); duration = Toast.LENGTH_LONG
+                    setGravity(Gravity.TOP or Gravity.END, dp(ctx, 32f), dp(ctx, 28f))
+                }.show()
+            }
+        }.onFailure { Log.w(TAG, "prayer note", it) }
+    }
+
+    private fun card(ctx: Context, text: String) = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(ctx, 18f), dp(ctx, 12f), dp(ctx, 22f), dp(ctx, 12f))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(ctx, 18f).toFloat()
+            setColor(Color.argb(232, 14, 18, 30))
+            setStroke(dp(ctx, 1f), Color.argb(150, 236, 201, 128))
+        }
+        addView(TextView(ctx).apply {
+            this.text = "☾"
+            setTextColor(Color.rgb(236, 201, 128))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setPadding(0, 0, dp(ctx, 12f), 0)
+        })
+        addView(TextView(ctx).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+        })
+    }
+
+    private fun overlay(ctx: Context, text: String) {
+        val wm = ctx.getSystemService(WindowManager::class.java) ?: return
+        val card = card(ctx, text)
         @Suppress("DEPRECATION")
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else WindowManager.LayoutParams.TYPE_PHONE

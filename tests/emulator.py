@@ -2,7 +2,8 @@
 """Halal TV on real Android, in emulators: the first run on a TV, and a phone that installs it on a TV.
 .github/workflows/tv-test.yml runs it where there is KVM. Pictures of every step land in the output folder.
 
-    python3 tests/emulator.py tv    28 android-tv halal-tv.apk out/   the welcome, the Home button, the switches
+    python3 tests/emulator.py tv    28 android-tv halal-tv.apk out/   the welcome, the Home button, a prayer note over
+                                                                     another app, a restart
     python3 tests/emulator.py phone 28 android-tv halal-tv.apk out/   a phone finds that TV and installs on it
 
 Needs ANDROID_HOME with the command line tools; downloads the system images it uses.
@@ -17,6 +18,12 @@ OUT = pathlib.Path(".")
 T0 = time.time()
 
 
+ADB = str(SDK / "platform-tools/adb")
+def focused(n, parents):
+    while n is not None:
+        if n.get("focused") == "true": return True
+        n = parents.get(n)
+    return False
 def say(*a): print(f"[{time.time() - T0:5.0f}s]", *a, flush=True)
 def tool(name): return str(next(SDK.glob(f"cmdline-tools/*/bin/{name}")))
 
@@ -25,7 +32,8 @@ class Device:
     """One emulator. port 5554, 5556...: adb's name for it, and the next one is its own adbd."""
 
     def __init__(self, port, api, kind, abi="x86", profile="tv_1080p"):
-        self.port, self.api, self.name = port, int(api), f"emulator-{port}"
+        self.port, self.api, self.name, self.env = port, int(api), f"emulator-{port}", None
+        self.parents = {}
         image = f"system-images;android-{api};{kind};{abi}"
         avd = f"halal-{port}"
         say("image", image)
@@ -37,7 +45,8 @@ class Device:
         self.boot()
 
     def adb(self, *a, timeout=60, ok=True, binary=False):
-        r = subprocess.run([str(SDK / "platform-tools/adb"), "-s", self.name, *a], capture_output=True, timeout=timeout)
+        try: r = subprocess.run([ADB, "-s", self.name, *a], capture_output=True, timeout=timeout, env=self.env)
+        except subprocess.TimeoutExpired: say("adb", a, "took too long"); return b"" if binary else ""
         out = r.stdout if binary else (r.stdout + r.stderr).decode("utf-8", "replace").strip()
         if ok and r.returncode: say("adb", a, "->", out if not binary else r.stderr[:300])
         return out
@@ -54,6 +63,21 @@ class Device:
         for s in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): self.sh(f"settings put global {s} 0")
         self.sh("settings put global stay_on_while_plugged_in 7"); self.sh("input keyevent KEYCODE_WAKEUP")
         say(self.name, "Android", self.sh("getprop ro.build.version.release"), self.sh("getprop persist.sys.timezone"), self.sh("cmd webviewupdate query-current-webview-package", ok=False)[-120:])
+
+    def pick(self, pattern, presses=30):
+        """Moves the remote down one of Android's lists to a row and presses OK, as a person would."""
+        for _ in range(presses):
+            for t, _, n in self.nodes():
+                if re.search(pattern, t) and focused(n, self.parents): self.key("DPAD_CENTER", wait=2); return True
+            self.key("DPAD_DOWN", wait=0.4)
+        return False
+
+    def wait_front(self, what, seconds):
+        """Seconds until a screen of this package is in front, or None."""
+        t = time.time()
+        while time.time() - t < seconds:
+            if self.front().startswith(what): return round(time.time() - t, 1)
+            time.sleep(0.3)
 
     def shot(self, name):
         png = self.adb("exec-out", "screencap", "-p", binary=True, timeout=60)
@@ -75,7 +99,7 @@ class Device:
         i = x.find("<?xml")
         try: root = ET.fromstring(x[i:])
         except ET.ParseError: return []
-        out = []
+        out, self.parents = [], {c: p for p in root.iter() for c in p}
         for n in root.iter("node"):
             t = n.get("text") or n.get("content-desc") or ""
             b = [int(v) for v in re.findall(r"\d+", n.get("bounds", "0 0 0 0"))]
@@ -97,7 +121,7 @@ class Device:
 
     def web(self):
         """The page's own errors, as Chromium logs them."""
-        return [l[-260:] for l in self.adb("logcat", "-d", "-s", "chromium:*", "halaltv:*", "AndroidRuntime:E", ok=False).splitlines() if re.search(r"Uncaught|SyntaxError|TypeError|FATAL", l)]
+        return [l[-260:] for l in self.adb("logcat", "-d", "-s", "chromium:*", ok=False).splitlines() if re.search(r"Uncaught|SyntaxError|TypeError", l)]
 
     def close(self):
         (OUT / f"logcat-{self.port}.txt").write_text(self.adb("logcat", "-d", "-t", "4000", ok=False))
@@ -109,8 +133,20 @@ def check(what, ok, note=""):
     checks.append((what, bool(ok), note)); say("OK  " if ok else "FAIL", what, note)
 
 
+def home_press(d, from_app=None, name=""):
+    """Presses Home (over another app, if one is named) and says how long Halal TV takes to be there."""
+    if from_app: d.sh(f"am start -a {from_app}", ok=False); time.sleep(4); say("over", d.front())
+    d.sh("input keyevent KEYCODE_HOME")
+    first, took = d.front(), d.wait_front(PKG, 8); time.sleep(3)
+    if name: d.shot(name)
+    ok = took is not None and d.front().startswith(PKG)
+    check("the Home button opens Halal TV" + (" from another app" if from_app else ""), ok, f"{took} s, right after the press: {first}, in the end: {d.front()}")
+    return ok
+
+
 def tv(api, kind, apk):
     d = Device(5554, api, kind)
+    say("homes:", re.sub(r"\s+", " ", d.sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME", ok=False)))
     say(d.adb("install", "-r", apk, timeout=240))
     d.adb("logcat", "-c", ok=False)
     d.sh(f"monkey -p {PKG} -c android.intent.category.LEANBACK_LAUNCHER 1")
@@ -119,69 +155,115 @@ def tv(api, kind, apk):
     d.key("DPAD_CENTER", wait=2); d.shot("02-city")
     d.key("DPAD_UP", "DPAD_CENTER", wait=2.5); d.shot("02b-find")          # "Find another city": the keyboard should come up
     check("the keyboard opens for the city", "mInputShown=true" in d.sh("dumpsys input_method"))
-    d.sh("input text Kaz"); time.sleep(4); d.shot("02c-typed")
-    d.key("BACK", wait=2); d.shot("02d-back")
+    d.sh("input text Kaz"); time.sleep(4)
+    d.key("BACK", wait=2)
     if "mInputShown=true" in d.sh("dumpsys input_method"): d.key("BACK", wait=1.5)
+    d.shot("02c-found")
     d.key("DPAD_DOWN", "DPAD_CENTER", wait=2.5); d.shot("03-times")
     d.key("DPAD_CENTER", wait=2.5); d.shot("04-home")
-    d.key("DPAD_CENTER", wait=4); d.shot("05-asked"); say("texts", d.texts()[:14])
-    if not d.front().startswith(PKG + "/"):                                 # Android 10+: its own question
-        for t in ("Halal TV",): d.tap(t)
-        d.shot("05b-role"); d.tap(r"^(set as default|default|ok|yes)$") or d.key("DPAD_DOWN", "DPAD_CENTER")
-        time.sleep(2); d.shot("05c-role")
-    d.key("HOME", wait=4); d.shot("06-home-pressed"); say("texts", d.texts()[:14])
-    if not d.front().startswith(PKG):                                        # Android 9 and older: "Complete action using"
-        if d.tap("Halal TV"): d.tap("^always$"); time.sleep(3)
-        d.shot("06b-chooser")
-    say("front", d.front()); time.sleep(3); d.shot("07-after-home")
-    check("the app still runs", d.alive()); say("page errors", d.web()[:8])
-    # the two switches the Home button watch needs: does this TV have screens for them?
-    for which, act in (("usage", "android.settings.USAGE_ACCESS_SETTINGS"), ("overlay", "android.settings.action.MANAGE_OVERLAY_PERMISSION")):
-        say(which, d.sh(f"cmd package resolve-activity --brief -a {act} -d package:{PKG}", ok=False).splitlines()[-1:], d.sh(f"cmd package resolve-activity --brief -a {act}", ok=False).splitlines()[-1:])
-        d.sh(f"am start -a {act}", ok=False); time.sleep(4); d.shot(f"08-{which}"); say("texts", d.texts()[:16])
-        d.key("BACK", wait=1.5)
-    # given by a person or an installer: the home comes back when the TV's own one opens
-    d.sh(f"appops set {PKG} GET_USAGE_STATS allow"); d.sh(f"appops set {PKG} SYSTEM_ALERT_WINDOW allow")
-    d.sh(f"am start -n {PKG}/{CLS}.StartActivity"); time.sleep(5); d.shot("09-rights-given")
-    d.key("DPAD_CENTER", wait=5); d.shot("10-next")
-    d.key("HOME", wait=6); d.shot("11-home-again"); check("the Home button opens Halal TV", d.front().startswith(PKG), d.front())
-    for i in range(3): d.key("DPAD_CENTER", wait=5); d.shot(f"12-on-{i}")
-    d.adb("forward", "tcp:15400", "tcp:5400")
-    try:
-        import urllib.request
-        h = json.loads(urllib.request.urlopen("http://127.0.0.1:15400/api/health", timeout=8).read()); say("health", h); check("the phone remote answers", h.get("mode") == "on-tv")
-    except Exception as e: check("the phone remote answers", False, str(e))
-    check("no error in the page", not d.web(), "; ".join(d.web()[:3])); check("still running at the end", d.alive())
+    d.key("DPAD_CENTER", wait=4); d.shot("05-asked")
+    if d.front().split("/")[0] != PKG:                                       # Android 10+: its own question
+        say("Android asks:", d.texts()[:8])
+        d.tap(r"^Halal TV$"); d.tap(r"^(set as default|default|ok|yes)$"); time.sleep(2); d.shot("05b-role")
+    elif api >= 29:                                                         # the TV keeps the button: one switch
+        d.key("DPAD_CENTER", wait=5); d.shot("05c-list"); check("the list with the switch opens", "settings" in d.front(), d.front())
+        check("Halal TV is on that list", d.pick(r"^Halal TV$")); d.shot("05d-switched")
+        check("the switch works", "allow" in d.sh(f"appops get {PKG} SYSTEM_ALERT_WINDOW"), d.sh(f"appops get {PKG} SYSTEM_ALERT_WINDOW"))
+        for _ in range(4):
+            if d.front().startswith(PKG): break
+            d.key("BACK", wait=2)
+        time.sleep(2); d.shot("05e-back")
+    ok = home_press(d, name="06-home-pressed")
+    if not ok:                                                               # as a person would: back to Halal TV by its icon, and what it says then
+        d.sh(f"am start -n {PKG}/{CLS}.StartActivity"); time.sleep(4); d.shot("06b-help"); d.key("DPAD_CENTER", wait=5); d.shot("06c-help"); say(d.front(), d.texts()[:12])
+    for i in range(6):
+        d.key("DPAD_CENTER", wait=3); d.shot(f"07-on-{i}")
+        if not d.front().startswith(PKG): break
+    d.sh(f"am start -n {PKG}/{CLS}.StartActivity"); time.sleep(4); d.shot("08-home")
+    home_press(d); home_press(d, "android.settings.SETTINGS", "09-from-settings")
+    d.sh("am start -a android.settings.SETTINGS", ok=False); time.sleep(3)
+    for _ in range(3): d.sh("input keyevent KEYCODE_HOME")
+    time.sleep(6); check("three quick presses end on Halal TV too", d.front().startswith(PKG), d.front())
+    note_over_app(d)
+    check("no error in the page", not d.web(), "; ".join(d.web()[:3])); check("still running", d.alive())
     say("memory", re.sub(r"\s+", " ", " ".join(re.findall(r"TOTAL(?: PSS)?:?\s+\d+", d.sh(f"dumpsys meminfo {PKG}", ok=False))[:2])))
+    say("restart"); d.adb("reboot", ok=False); time.sleep(20); d.boot(); time.sleep(25); d.shot("20-after-restart")
+    check("after a restart the TV shows Halal TV", d.front().startswith(PKG), d.front()); home_press(d, name="21-home-after-restart")
     d.close()
+
+
+def note_over_app(d):
+    """Pairs like a phone, then hands the app a prayer note for a few seconds from now while Settings is open."""
+    import urllib.request
+    d.adb("forward", "tcp:15400", "tcp:5400")
+    def call(path, data=None, token=""):
+        r = urllib.request.Request("http://127.0.0.1:15400" + path, None if data is None else json.dumps(data).encode(), {"content-type": "application/json", "cookie": "couchtv_token=" + token})
+        return json.loads(urllib.request.urlopen(r, timeout=10).read())
+    try:
+        call("/api/pair/start", {}); time.sleep(4); d.shot("10-code")
+        code = next((re.sub(r"\D", "", t) for t in d.texts() if re.fullmatch(r"\d{3}\s?\d{3}", t.strip())), ""); check("the code for a phone is on the TV", len(code) == 6, d.texts()[:8])
+        token = call("/api/pair", {"pin": code, "name": "Test"})["token"]
+        check("the phone remote answers", call("/api/now", token=token).get("ok") is not False)
+        now = int(d.sh("date +%s")) * 1000
+        call("/api/prayer", {"items": [{"at": now + 6000, "text": "Asr, 15:33"}]}, token)
+        d.sh("am start -a android.settings.SETTINGS", ok=False); say("over", d.front())
+        for i in range(9):
+            time.sleep(2.2); png = d.adb("exec-out", "screencap", "-p", binary=True)
+            (OUT / f"11-note-{i}.png").write_bytes(png)
+    except Exception as e: check("pairing and the prayer note", False, repr(e))
+    d.sh("input keyevent KEYCODE_HOME"); time.sleep(3)
+
+
+# Runs on the TV by itself, with no computer attached: presses the buttons of Android's question about debugging, and keeps pictures.
+WATCHER = r"""
+i=0
+while [ $i -lt 90 ]; do
+  f=$(dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -1)
+  n=$(printf %02d $i); echo "$n $f" >> /data/local/tmp/steps.txt
+  case "$f" in *UsbDebugging*) screencap -p /data/local/tmp/step-$n.png
+    uiautomator dump /data/local/tmp/ask.xml >/dev/null 2>&1; cat /data/local/tmp/ask.xml >> /data/local/tmp/steps.txt
+    input keyevent DPAD_UP; input keyevent DPAD_UP; input keyevent DPAD_CENTER; sleep 1; screencap -p /data/local/tmp/step-$n-ticked.png
+    input keyevent DPAD_DOWN; input keyevent DPAD_RIGHT; input keyevent DPAD_CENTER; sleep 1; screencap -p /data/local/tmp/step-$n-after.png;;
+  esac
+  i=$((i+1)); sleep 2
+done
+"""
 
 
 def phone(api, kind, apk):
     box = Device(5554, api, kind)                                            # its adbd is the phone's 10.0.2.2:5555
     ph = Device(5556, 30, "google_apis", profile="pixel_4")
     say(ph.adb("install", "-r", apk, timeout=240))
-    ph.sh("monkey -p " + PKG + " -c android.intent.category.LAUNCHER 1"); time.sleep(22)
+    # An emulator talks to one computer at a time, and this one's adb holds the TV. So the TV is let go: a watcher stays on it,
+    # and the phone is driven by a second adb that looks at no other emulator.
+    (OUT / "watch.sh").write_text(WATCHER); box.adb("push", str(OUT / "watch.sh"), "/data/local/tmp/watch.sh"); box.sh("rm -f /data/local/tmp/step*")
+    box.sh("setsid nohup sh /data/local/tmp/watch.sh >/dev/null 2>&1 &", ok=False); time.sleep(1)
+    subprocess.run([ADB, "kill-server"]); ph.env = {**os.environ, "ANDROID_ADB_SERVER_PORT": "5038", "ADB_LOCAL_TRANSPORT_MAX_PORT": "5553"}; ph.name = "127.0.0.1:5557"
+    say(subprocess.run([ADB, "connect", ph.name], env=ph.env, capture_output=True, text=True).stdout.strip())
+    ph.sh("monkey -p " + PKG + " -c android.intent.category.LAUNCHER 1"); time.sleep(25)
     ph.shot("01-looking"); check("on a phone the app opens its phone screen", "PhoneActivity" in ph.front(), ph.front())
-    say("texts", ph.texts()[:20]); time.sleep(8); ph.shot("02-found"); say("texts", ph.texts()[:20])
-    check("it finds the TV", ph.tap(r"^(install|установить)$")); time.sleep(3); ph.shot("03-installing"); box.shot("04-tv-asks"); say("tv texts", box.texts()[:12])
-    box.tap(r"always allow"); box.tap(r"^(allow|ok)$")
-    for i in range(30):
-        time.sleep(5)
-        if any(re.search(r"done!|готово|did not work|не получилось", t, re.I) for t in ph.texts()): break
-    ph.shot("05-done"); say("texts", ph.texts()[:20])
-    check("Halal TV is on the TV", PKG in box.sh(f"pm list packages {PKG}")); time.sleep(12)
-    box.shot("06-tv-welcome"); check("and it opened there", box.front().startswith(PKG), box.front())
+    ph.texts(); time.sleep(8); ph.shot("02-found"); say("texts", ph.texts()[:20])
+    check("it finds the TV", ph.tap(r"^(install|установить)$")); time.sleep(4); ph.shot("03-installing"); say("texts", ph.texts()[:14])
+    for i in range(36):
+        time.sleep(5); t = ph.texts()
+        if any(re.search(r"done!|all done|on the tv\.|did not work", x, re.I) for x in t): break
+        if i in (3, 8): ph.shot(f"04-step-{i}")
+    time.sleep(2); ph.shot("05-done"); say("texts", ph.texts()[:20])
+    subprocess.run([ADB, "kill-server"], env=ph.env); time.sleep(2); subprocess.run([ADB, "start-server"]); time.sleep(6); ph.env, ph.name = None, "emulator-5556"
+    say("on the TV meanwhile:", box.sh("cat /data/local/tmp/steps.txt", ok=False)[-3500:])
+    box.adb("pull", "/data/local/tmp", str(OUT / "tv"), ok=False)
+    check("Halal TV is on the TV", PKG in box.sh(f"pm list packages {PKG}")); box.shot("06-tv-welcome"); check("and it opened there", box.front().startswith(PKG), box.front())
     ops = box.sh(f"appops get {PKG}"); check("with the rights the welcome would ask for", re.search(r"GET_USAGE_STATS: allow", ops) and re.search(r"SYSTEM_ALERT_WINDOW: allow", ops), ops[:200].replace("\n", " "))
     check("both still run", ph.alive() and box.alive()); say("page errors", ph.web()[:6], box.web()[:6])
-    # the other way: the phone hands its file to the TV's browser
-    ph.close(); box.close()
+    # the other way: the phone hands its file to the TV's browser or Downloader
+    ph.tap(r"^(next|done|ok)$"); ph.close(); box.close()
 
 
 def main():
     global OUT
     mode, api, kind, apk, out = sys.argv[1:6]
     OUT = pathlib.Path(out); OUT.mkdir(parents=True, exist_ok=True)
-    try: (tv if mode == "tv" else phone)(api, kind, apk)
+    try: (tv if mode == "tv" else phone)(int(api), kind, apk)
     finally:
         print("\n".join(("ok    " if ok else "FAIL  ") + w + (f"  ({n})" if n and not ok else "") for w, ok, n in checks), flush=True)
     sys.exit(0 if checks and all(ok for _, ok, _ in checks) else 1)

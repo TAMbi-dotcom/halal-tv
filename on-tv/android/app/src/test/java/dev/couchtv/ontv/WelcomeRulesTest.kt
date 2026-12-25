@@ -41,6 +41,14 @@ class WelcomeRulesTest {
         assertEquals(HomeAsk.Check.WAIT, HomeAsk.check(false, false))
     }
 
+    @Test fun whichHomeAndroidPicksByItself() {
+        val me = "org.halaltv.tv"
+        assertTrue("the TV's own home stands higher", HomeAsk.outranked(me, listOf("com.google.android.tvlauncher" to 2, me to 0)))
+        assertFalse("a draw: Android asks", HomeAsk.outranked(me, listOf("com.maker.launcher" to 0, me to 0, "com.android.tv.settings" to -1000)))
+        assertFalse(HomeAsk.outranked(me, listOf(me to 0)))
+        assertFalse(HomeAsk.outranked(me, emptyList()))
+    }
+
     @Test fun whereThePhoneLooks() {
         val n = TvScanRules.neighbours("192.168.1.42")
         assertEquals(253, n.size)

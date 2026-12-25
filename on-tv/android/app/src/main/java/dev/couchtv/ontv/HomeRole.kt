@@ -12,8 +12,8 @@ import android.provider.Settings
  * Making Halal TV the home screen with no computer (couch-tv issue #98). The home is an alias that is off
  * until the welcome (or Home settings, About) turns it on, so installing never takes the Home button. On
  * Android TV 10 or newer Android has its own "default home app" request; older ones ask at the next Home
- * press. On a TV whose own launcher keeps the Home button, FireHome's watch brings this home back. It never
- * switches off or removes the TV's own launcher.
+ * press. On a TV whose own launcher keeps the Home button (keepsHome), the press itself brings this home back
+ * (HomeKey.kt). It never switches off or removes the TV's own launcher.
  */
 object HomeRole {
     const val REQUEST = 42
@@ -21,6 +21,17 @@ object HomeRole {
 
     /** Google TV (the Google TV launcher is installed). Plain Android TV and the makers' own homes are not. */
     fun googleTv(c: Context): Boolean = installed(c, GOOGLE_TV_LAUNCHER)
+
+    /**
+     * The Home button opens the TV's own home here whatever the person chooses, so Android is not even asked:
+     * Google TV opens its home by name, and another maker's home may have a higher priority than an app can have.
+     */
+    fun keepsHome(c: Context): Boolean = googleTv(c) || HomeAsk.outranked(c.packageName, homes(c))
+
+    private fun homes(c: Context): List<Pair<String, Int>> = try {
+        c.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .mapNotNull { r -> r.activityInfo?.packageName?.let { it to r.priority } }
+    } catch (e: Exception) { emptyList() }
 
     private fun installed(c: Context, pkg: String): Boolean = try {
         c.packageManager.getPackageInfo(pkg, 0); true

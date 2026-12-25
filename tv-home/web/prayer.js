@@ -10,6 +10,7 @@
 //   adj        minutes added to each time, to match the local mosque's timetable
 //   hijri_adj  days added to the Hijri date (-2..2), since the month's start is decided by sighting
 //   notify     a note on the home at each prayer time; before: minutes ahead for a reminder (0: none)
+//   over       the same note over YouTube and other apps (the Halal TV app only; false: on the home only)
 //   show       the card on the home
 (function () {
   "use strict";
@@ -284,7 +285,7 @@
   }
   var HIGH = ["auto", "middle", "seventh", "angle"];
   var BEFORE = [0, 5, 10, 15, 20, 30];
-  var DEFAULTS = { high: "auto", adj: {}, hijri_adj: 0, notify: true, before: 10, show: true, azkar: true, asma: true };
+  var DEFAULTS = { high: "auto", adj: {}, hijri_adj: 0, notify: true, before: 10, over: true, show: true, azkar: true, asma: true };
 
   function lang() { var l = window.I18N ? window.I18N.lang() : "en"; return l === "es-MX" ? "es" : l; }
   function tx(key, vars) {
@@ -570,14 +571,16 @@
     return null;
   }
 
-  // The next 26 hours of notes (each prayer, and the reminder before it), for the TV app to show over
-  // other apps (on-tv PrayerNotify.kt). Empty when notes are off.
+  // The next eight days of notes (each prayer, and the reminder before it), for the TV app to show over other
+  // apps (on-tv PrayerNotify.kt): it goes on by itself while nobody opens the home, or its page is out of memory.
+  // Empty when notes are off, or wanted on the home only.
+  var AHEAD = 8;
   function schedule(ST, place, now) {
     var s = state(ST, place, now);
-    if (!s || !s.c.notify) return [];
-    var out = [], end = now.getTime() + 26 * 3600e3;
-    [0, 1].forEach(function (d) {
-      var tms = d ? timesFor(s.c, place, new Date(now.getTime() + 864e5)) : s.today;
+    if (!s || !s.c.notify || !s.c.over) return [];
+    var out = [], end = now.getTime() + AHEAD * 864e5;
+    for (var d = 0; d <= AHEAD; d++) (function (d) {
+      var tms = d ? timesFor(s.c, place, new Date(now.getTime() + d * 864e5)) : s.today;
       if (!tms) return;
       PRAYERS.forEach(function (k) {
         var at = tms[k].getTime();
@@ -587,7 +590,7 @@
         }
         if (at > now.getTime() && at < end) out.push({ at: at, text: tx("note_now", { name: name(k) }) });
       });
-    });
+    })(d);
     return out.sort(function (a, b) { return a.at - b.at; });
   }
 

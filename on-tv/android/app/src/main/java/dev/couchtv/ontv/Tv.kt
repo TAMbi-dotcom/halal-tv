@@ -115,6 +115,7 @@ object Tv {
     }
 
     fun start(i: Intent) {
+        HomeKey.stop()   // something else is wanted on the screen now
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         var err: Exception? = null
         val latch = java.util.concurrent.CountDownLatch(1)

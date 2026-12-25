@@ -52,21 +52,52 @@ object FireHome {
         }.getOrDefault(false)
 
     /**
-     * Halal TV, any other TV: the Home button of a Google TV, and of some makers' TVs, opens their own home by name
-     * whatever Android's default home is. The usage events watch below works there too, with no computer, no ADB and
-     * no accessibility service (Google Play Protect blocks a downloaded app that has one): the person gives this app
-     * "Usage access", and from Android 10 "Display over other apps", once in the TV's own settings (the welcome,
-     * tv-home/web/welcome.js). Off until then.
+     * Halal TV, any other TV: the Home button of a Google TV, and of many makers' TVs, opens their own home whatever
+     * the person chose (HomeRole.keepsHome). With this on, the press itself brings our home back (HomeKey.kt); the
+     * usage events watch below is the second way, for a TV that opens its home without telling anyone. Both work with
+     * no computer, no ADB and no accessibility service (Google Play Protect blocks a downloaded app that has one).
+     * The welcome (tv-home/web/welcome.js) switches it on. Off until then.
      */
     var watchHomes: Boolean
         get() = Store.bool("home_watch")
         set(v) { Store.putBool("home_watch", v); if (v) { readHomes(); poke() } }
 
-    private val wanted: Boolean
+    val wanted: Boolean
         get() = App.homeEnabled(App.instance) && (isFireTv || watchHomes)
 
-    /** What the watch needs on this Android: usage access, and from Android 10 the right to open a screen from behind. */
-    fun watchReady(c: android.content.Context): Boolean = usageAllowed && (android.os.Build.VERSION.SDK_INT < 29 || android.provider.Settings.canDrawOverlays(c))
+    /** What bringing our home back needs on this Android: from Android 10 on, the right to open a screen from behind. */
+    fun watchReady(c: android.content.Context): Boolean = android.os.Build.VERSION.SDK_INT < 29 || android.provider.Settings.canDrawOverlays(c)
+
+    /**
+     * After a restart such a TV opens its own home first, and nobody has pressed Home. A box gets ours straight away.
+     * A TV set may be on its way back to an HDMI input, so there only when usage access says its own home is in front.
+     * Not when Android tells us late: the person may be watching something by then.
+     */
+    fun onBoot() {
+        val c = App.instance
+        if (!wanted || isFireTv || !HomeRole.keepsHome(c) || android.os.SystemClock.elapsedRealtime() > BOOT_WINDOW_MS) return
+        later.postDelayed({
+            if (HomeActivity.isInFront()) return@postDelayed
+            val home = frontIsHome()
+            if (home == true || (home == null && Tv.inputs().length() == 0)) App.openHome(fromWatch = true)
+            else Log.i(TAG, "after the restart something else is in front, Halal TV stays back")
+        }, 2_000)
+    }
+    private const val BOOT_WINDOW_MS = 240_000L
+
+    /** Is one of the TV's own homes the last screen that came forward? null: this app may not know (no usage access). */
+    private fun frontIsHome(): Boolean? {
+        if (!usageAllowed) return null
+        if (homeClasses.isEmpty()) readHomes()
+        return runCatching {
+            val now = System.currentTimeMillis()
+            val events = App.instance.getSystemService(UsageStatsManager::class.java).queryEvents(now - BOOT_WINDOW_MS, now)
+            val e = UsageEvents.Event()
+            var last: String? = null
+            while (events.getNextEvent(e)) if (e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) last = e.className
+            last?.let { it in homeClasses }
+        }.getOrNull()
+    }
 
     /**
      * Amazon's launcher package also holds Fire OS's Settings screens (`.ui.MainSettingsActivity`)
@@ -282,16 +313,19 @@ object FireHome {
      * (the app-switch delay). Seen on a Fire TV Cube (3rd gen, Fire OS 7.7.1.7): Amazon's home stayed up
      * for 5 s, and another press in that time buried the held start under Amazon's home for good.
      * Moving this app's own task to the front is not an activity start and was not held there. Only
-     * when the home is the top of that task (setup shares it). Before the home has ever opened, on
-     * Android 11 and newer (background start limits) and on other TVs below Android 10: a normal start, as before.
+     * when the home is the top of that task (setup shares it). Before the home has ever opened, and on
+     * Android 11 and newer (background start limits): a normal start, as before.
+     *
+     * Halal TV: every TV with Android 9 or older, not only a Fire TV, moves the task: the same 5 s apply there, and
+     * the Home press is what brings this home forward on them (HomeKey.kt).
      *
      * Android 10 (SDK 29), any TV, since issue #202: a Hisense Android TV 10 held the start for about 5 s
      * after a Home press and the home never came back. Android may quietly refuse the move there, so
      * [FRONT_CHECK_MS] later we check the home is in front and start it normally if not.
      */
-    private fun bringForward() {
+    fun bringForward() {
         val sdk = android.os.Build.VERSION.SDK_INT
-        if (sdk >= 30 || (sdk < 29 && !isFireTv)) { App.openHome(fromWatch = true); return }
+        if (sdk >= 30) { App.openHome(fromWatch = true); return }
         val task = runCatching {
             App.instance.getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull {
                 it.taskInfo.topActivity?.className == HomeActivity::class.java.name

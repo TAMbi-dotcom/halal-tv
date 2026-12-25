@@ -53,8 +53,22 @@ class HomeActivity : Activity() {
         shown = java.lang.ref.WeakReference(this)
         setContentView(w)
         hideBars()
+        registerScreenOn()
         noteHome(intent)
         load()
+    }
+
+    /** The TV woke from a long standby with the home in front: some WebViews stay black until they are told to draw (couch-tv #442). */
+    private val screenOn = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            if (!front) return
+            web?.resumeTimers(); web?.onResume(); web?.invalidate()
+            js("window.tv && tv.resume()")
+        }
+    }
+    private fun registerScreenOn() {
+        val f = android.content.IntentFilter(Intent.ACTION_SCREEN_ON)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(screenOn, f, android.content.Context.RECEIVER_NOT_EXPORTED) else registerReceiver(screenOn, f)
     }
 
     /**
@@ -112,6 +126,22 @@ class HomeActivity : Activity() {
                     // The server may still be starting: try again shortly.
                     if (req.isForMainFrame) { ready = false; main.postDelayed({ load() }, 700) }
                 }
+                /**
+                 * Android took the page's process away (memory, usually while the TV sleeps) or it crashed. Not handled, that
+                 * ends the whole app, and the TV falls back to its own home. Drop the dead page; in front it is built again at
+                 * once, else when the home shows. From couch-tv (0.13.41, #442).
+                 */
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    android.util.Log.w("couchtv.home", "home page process gone (crashed=${detail.didCrash()})")
+                    if (web === view) {
+                        web = null; ready = false
+                        banners.clear(); icons.clear()
+                        setContentView(View(this@HomeActivity).apply { setBackgroundColor(GROUND) })
+                        main.postDelayed({ if (front) rebuildIfReleased() }, 1_000)
+                    }
+                    view.destroy()
+                    return true
+                }
                 // Only the home page itself may load here: its restart() (a new look, scenes, timer)
                 // reloads it with location.replace, which was cancelled along with everything else.
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = !req.url.toString().startsWith("$base/tv/")
@@ -151,6 +181,8 @@ class HomeActivity : Activity() {
     /** The welcome asked the person to press Home: the next Home press, or this screen coming back without one, is the answer. */
     private var checking = false
     private var wentAway = false
+    /** A Home press went to the TV's own home although Android had been asked: this TV keeps the button too. */
+    private var wentElsewhere = false
 
     /** The Home button opened this app: a HOME intent through the alias, or the watch brought it back (App.openHome). */
     private fun noteHome(i: Intent?) {
@@ -163,21 +195,21 @@ class HomeActivity : Activity() {
         if (!checking) return
         when (HomeAsk.check(pressed, wentAway && askSince == 0L)) {
             HomeAsk.Check.DONE -> { checking = false; js("window.tv && tv.homeStep && tv.homeStep('done')") }
-            HomeAsk.Check.HELP -> { wentAway = false; js("window.tv && tv.homeStep && tv.homeStep('help')") }
+            HomeAsk.Check.HELP -> { wentAway = false; wentElsewhere = true; js("window.tv && tv.homeStep && tv.homeStep('help')") }
             HomeAsk.Check.WAIT -> {}
         }
     }
 
     private fun beginHome() {
         Store.putBool("home_works", false)
-        // the person already let this app watch for the TV's own home (or an installer did): use it from now on
-        if (FireHome.watchReady(this)) FireHome.watchHomes = true
         if (!App.homeEnabled(this)) App.setHomeEnabled(this, true)
+        // A TV that keeps the button for its own home, or one where Android's own way was tried and did not do it:
+        // from now on the press itself brings this home back (HomeKey.kt). There is nothing to ask Android then.
+        val keeps = HomeRole.keepsHome(this) || wentElsewhere
+        if (keeps && FireHome.watchReady(this)) FireHome.watchHomes = true
         FireHome.poke()
         checking = true; wentAway = false
-        // Google TV opens its own home whatever Android's default is: with the watch on there is nothing to ask Android
-        val watched = FireHome.watchHomes && HomeRole.googleTv(this)
-        if (!watched && HomeRole.way(this) == HomeAsk.Way.ROLE && !HomeRole.held(this)) { askSince = System.currentTimeMillis(); main.post(ask) }
+        if (!keeps && HomeRole.way(this) == HomeAsk.Way.ROLE && !HomeRole.held(this)) { askSince = System.currentTimeMillis(); main.post(ask) }
         else js("window.tv && tv.homeStep && tv.homeStep('press')")
     }
 
@@ -205,6 +237,7 @@ class HomeActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        HomeKey.stop()   // the person is using the home: it has arrived
         if (e.keyCode == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP && ready) js("window.tv && tv.back()"); return true }
         // Long press MENU opens setup, so the home screen can always reach it. Android marks a long
         // press on the repeated key down while the button is held (repeat 1, FLAG_LONG_PRESS), never
@@ -261,6 +294,7 @@ class HomeActivity : Activity() {
         }
         @JavascriptInterface fun launch(pkg: String): Boolean {
             val i = Tv.launchIntent(pkg) ?: return false
+            HomeKey.stop()
             main.post { runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             return true
         }
@@ -273,19 +307,22 @@ class HomeActivity : Activity() {
         /** What this TV is, for sensible defaults: memory, Android version, time zone (Device.facts). */
         @JavascriptInterface fun facts(): String = Device.facts(this@HomeActivity).toString()
         /** "held": the Home button opens this home, as far as Android and this app know. "ask": it can be asked for.
-         *  On Google TV Android's default means nothing (its own home comes up anyway), so there only a Home press
-         *  that worked, or the watch being on, counts. */
+         *  Where the TV keeps the button Android's default means nothing (its own home comes up anyway), so there only
+         *  a Home press that worked, or the watch being on, counts. */
         @JavascriptInterface fun homeState(): String {
             val c = this@HomeActivity
             if (!App.homeEnabled(c)) return "ask"
             val sure = Store.bool("home_works") || FireHome.watchHomes
-            return if (sure || (HomeRole.held(c) && !HomeRole.googleTv(c))) "held" else "ask"
+            return if (sure || (HomeRole.held(c) && !HomeRole.keepsHome(c))) "held" else "ask"
         }
-        /** on: switched on; works: the Home button has opened it; usage, overlay: the two rights the watch needs. */
+        /** on: switched on; works: the Home button has opened it; keeps: the TV keeps the button for its own home;
+         *  ready: this app may bring its home back (HomeKey.kt); usage, overlay: the TV's two switches. */
         @JavascriptInterface fun home(): String = JSONObject()
             .put("on", App.homeEnabled(this@HomeActivity)).put("held", HomeRole.held(this@HomeActivity)).put("works", Store.bool("home_works"))
             .put("usage", FireHome.usageAllowed).put("overlay", android.provider.Settings.canDrawOverlays(this@HomeActivity))
             .put("overlay_needed", android.os.Build.VERSION.SDK_INT >= 29).put("watch", FireHome.watchHomes)
+            .put("keeps", HomeRole.keepsHome(this@HomeActivity) || wentElsewhere).put("ready", FireHome.watchReady(this@HomeActivity))
+            .put("heard", HomeKey.heardAt > 0).put("notes_ask", !PrayerNotify.mayShow(this@HomeActivity))
             .put("way", HomeRole.way(this@HomeActivity).name.lowercase()).put("google_tv", HomeRole.googleTv(this@HomeActivity)).toString()
         /** Switches the home on and asks Android; the answers come back as tv.homeStep(press, done, help, declined). */
         @JavascriptInterface fun requestHome(): Boolean { main.post { beginHome() }; return true }
@@ -425,6 +462,7 @@ class HomeActivity : Activity() {
 
     override fun onDestroy() {
         if (shown?.get() === this) shown = null
+        runCatching { unregisterReceiver(screenOn) }
         web?.let { web = null; it.stopLoading(); it.destroy() }
         super.onDestroy()
     }
