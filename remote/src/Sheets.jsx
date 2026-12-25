@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useRef, useState } from 'react';
 import * as Ic from './icons.jsx';
 import { usePushUp } from './gestures.js';
 import { tick } from './haptics.js';
-import { api } from './api.js';
+import { api, appIcon } from './api.js';
 import { logoFor } from './appLogos.js';
 import { t, tBridge, LANGS, choice, setChoice, locale } from './i18n.js';
 
@@ -226,6 +226,7 @@ export function ArrangeSheet({ open, onClose, tvName, hidden }) {
   const [rows, setRows] = useState(null);   // packages and the LINE marker, in order
   const [names, setNames] = useState({});
   const [max, setMax] = useState(10);
+  const [icons, setIcons] = useState(false);   // the TV app draws each app's own icon
   const [msg, setMsg] = useState('');
   const [drag, setDrag] = useState(null);   // the package being dragged
   const list = useRef(null);
@@ -237,7 +238,7 @@ export function ArrangeSheet({ open, onClose, tvName, hidden }) {
     api.appOrder().then((d) => {
       const pk = (d.apps || []).map((a) => a.package).filter((p) => !(hidden || []).includes(p));
       setNames(Object.fromEntries((d.apps || []).map((a) => [a.package, a.name])));
-      setMax(d.dock_max || 10);
+      setMax(d.dock_max || 10); setIcons(!!d.icons);
       setRows(pk.length ? [...pk.slice(0, d.line), LINE, ...pk.slice(d.line)] : []);
     }).catch((e) => { setRows([]); setMsg(tBridge(e.key, e.vars, e.message)); });
   }, [open]);
@@ -288,7 +289,7 @@ export function ArrangeSheet({ open, onClose, tvName, hidden }) {
           </li>
         ) : (
           <li key={p} className={`arrange-row glass ${drag === p ? 'lifted' : ''} ${i > rows.indexOf(LINE) ? 'below' : ''}`}>
-            {logoFor({ package: p }) ? <img src={logoFor({ package: p })} alt="" /> : <span className="arrange-blank">{(names[p] || '?').slice(0, 1)}</span>}
+            {logoFor({ package: p }) || icons ? <img src={logoFor({ package: p }) || appIcon(p)} alt="" /> : <span className="arrange-blank">{(names[p] || '?').slice(0, 1)}</span>}
             <b>{names[p] || p}</b>
             <button className="grip" aria-label={`Move ${names[p] || p}`} onPointerDown={(e) => start(e, p)}><Ic.Grip size={20} /></button>
           </li>

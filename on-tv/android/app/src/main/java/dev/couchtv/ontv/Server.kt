@@ -128,12 +128,11 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                 val t = body(s).optString("text").ifEmpty { throw ApiError(400, "text is required") }
                 Tv.text(t); json(200, ok())
             }
-            "GET /api/apps" -> {
-                val inst = Tv.installed()
-                val arr = JSONArray()
-                Apps.ALL.forEach { a -> arr.put(JSONObject().put("id", a.id).put("name", a.name).put("package", a.pkg).put("colour", a.colour)
-                    .put("installed", a.id == "home" || a.pkg in inst)) }
-                json(200, ok().put("apps", arr))
+            "GET /api/apps" -> json(200, ok().put("apps", phoneApps()))
+            // an app's own icon for the phone's list (an <img>, so its token comes in the address or the cookie)
+            "GET /api/app-icon" -> {
+                val png = q("package")?.let { AppIcons.png(it) } ?: throw ApiError(404, "no icon")
+                newFixedLengthResponse(Response.Status.OK, "image/png", png.inputStream(), png.size.toLong()).apply { addHeader("Cache-Control", "private, max-age=86400") }
             }
             "POST /api/launch" -> launch(body(s).optString("app"))
             "GET /api/find" -> {
@@ -347,18 +346,39 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         return json(200, ok().put("volume", JSONObject(Tv.volume())))
     }
 
+    /**
+     * The phone's list of apps: every app of this TV in the home's own order (Halal TV), then the rest of couch-tv's table, which
+     * the remote needs for names and colours. Before, the phone was told only about the apps in that table.
+     */
+    private fun phoneApps(): JSONArray {
+        val inst = Tv.installed(); val pm = App.instance.packageManager
+        val out = JSONArray(); val seen = HashSet<String>()
+        fun add(pkg: String, name: String) {
+            if (pkg == BuildConfig.APPLICATION_ID || pkg !in inst || !seen.add(pkg)) return
+            val a = Apps.BY_PACKAGE[pkg]
+            out.put(JSONObject().put("id", a?.id ?: pkg).put("name", a?.name ?: name).put("package", pkg).put("colour", a?.colour ?: JSONObject.NULL)
+                .put("installed", true).put("icon", true))
+        }
+        val order = appOrder().optJSONArray("apps") ?: JSONArray()
+        for (i in 0 until order.length()) order.optJSONObject(i)?.let { add(it.optString("package"), it.optString("name")) }
+        if (out.length() == 0) Tv.tvLaunchables().forEach { add(it.activityInfo.packageName, it.loadLabel(pm).toString()) }   // the home has not told us its order yet
+        Apps.ALL.forEach { a -> if (a.pkg !in seen) out.put(JSONObject().put("id", a.id).put("name", a.name).put("package", a.pkg).put("colour", a.colour)
+            .put("installed", a.id == "home" || a.pkg in inst)) }
+        return out
+    }
+
     private fun appOrder(): JSONObject {
         val known = (Store.readJson("home-apps.json") as? JSONObject) ?: JSONObject()
         val apps = known.optJSONArray("apps") ?: JSONArray()
         val saved = Store.readJson("app-order.json") as? JSONObject
-        if (saved == null) return ok().put("apps", apps).put("line", minOf(known.optInt("line", 10), 10, apps.length())).put("saved", false).put("dock_max", 10)
+        if (saved == null) return ok().put("apps", apps).put("line", minOf(known.optInt("line", 10), 10, apps.length())).put("saved", false).put("dock_max", 10).put("icons", true)
         val by = (0 until apps.length()).associate { apps.getJSONObject(it).optString("package") to apps.getJSONObject(it) }
         val order = saved.optJSONArray("order") ?: JSONArray()
         val listed = JSONArray(); val inOrder = HashSet<String>()
         for (i in 0 until order.length()) { val p = order.optString(i); inOrder += p; by[p]?.let { listed.put(it) } }
         val line = (0 until minOf(saved.optInt("line"), order.length())).count { by.containsKey(order.optString(it)) }
         by.forEach { (p, a) -> if (p !in inOrder) listed.put(a) }
-        return ok().put("apps", listed).put("line", minOf(line, 10)).put("saved", true).put("dock_max", 10)
+        return ok().put("apps", listed).put("line", minOf(line, 10)).put("saved", true).put("dock_max", 10).put("icons", true)
     }
 
     /** When /api/home last switched the home on or off, so a client cannot flip it many times a second. */

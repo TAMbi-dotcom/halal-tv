@@ -102,7 +102,7 @@
     root.addEventListener("click", click);
   }
   function timeText() {
-    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    var d = X.now ? X.now() : new Date(), h = d.getHours(), m = d.getMinutes();
     if (X.clock24()) return h + ":" + (m < 10 ? "0" : "") + m;
     return ((h % 12) || 12) + ":" + (m < 10 ? "0" : "") + m;
   }

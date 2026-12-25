@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as Ic from './icons.jsx';
 import { tick } from './haptics.js';
 import { logoFor } from './appLogos.js';
+import { appIcon } from './api.js';
 import { t, tBridge } from './i18n.js';
 
 // Names that fit under an icon, like the iPhone home screen.
@@ -72,7 +73,7 @@ export function Watch({ ideas = true, pull, people, who, recs, cont: contIn, app
         <div className="apps">
           {(apps || []).filter((a) => a.installed !== false && !['settings', 'home', 'moonlight'].includes(a.id) && !(hidden || []).includes(a.package)).map((a) => (
             <button key={a.id} className="app-tile" style={{ '--tile': a.colour || '#3a3a3c' }} onClick={() => { tick(); onLaunch(a); }}>
-              {logoFor(a) ? <AppIcon src={logoFor(a)} /> : <span className="app-icon"><span className="app-icon-name">{a.name}</span></span>}
+              {logoFor(a) || a.icon ? <AppIcon src={logoFor(a) || appIcon(a.package)} /> : <span className="app-icon"><span className="app-icon-name">{a.name}</span></span>}
               <span className="app-label">{SHORT[a.id] || a.name}</span>
             </button>
           ))}

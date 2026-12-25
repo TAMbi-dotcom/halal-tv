@@ -57,6 +57,9 @@ export const setApiKey = (key) => {
   } catch (e) {}
 };
 
+// An app's own icon, drawn by the TV app (on-TV mode: its lists say icon or icons: true). An <img> sends no header.
+export const appIcon = (pkg) => `/api/app-icon?package=${encodeURIComponent(pkg)}${apiKey ? `&token=${encodeURIComponent(apiKey)}` : ''}`;
+
 // Every call gives up in the end, so the app never sits on "Loading" for ever.
 // Ask and play wait longer: Claude thinks first, and waking a TV takes up to 25 s.
 async function call(method, path, body, ms = 12000) {

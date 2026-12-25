@@ -11,7 +11,6 @@ import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.DisplayMetrics
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -40,7 +39,6 @@ class HomeActivity : Activity() {
     private var web: WebView? = null
     private var ready = false
     private val banners = ConcurrentHashMap<String, ByteArray>()
-    private val icons = ConcurrentHashMap<String, ByteArray>()
     private val base get() = "http://127.0.0.1:${Store.port}"
 
     override fun onCreate(b: Bundle?) {
@@ -83,7 +81,7 @@ class HomeActivity : Activity() {
         val w = web ?: return
         if (front || isFinishing || isDestroyed) return
         web = null; ready = false
-        banners.clear(); icons.clear()
+        banners.clear(); AppIcons.clear()
         setContentView(View(this).apply { setBackgroundColor(GROUND) })
         w.stopLoading(); w.removeAllViews(); w.destroy()
         android.util.Log.i("couchtv.home", "home page released (memory critical)")
@@ -135,7 +133,7 @@ class HomeActivity : Activity() {
                     android.util.Log.w("couchtv.home", "home page process gone (crashed=${detail.didCrash()})")
                     if (web === view) {
                         web = null; ready = false
-                        banners.clear(); icons.clear()
+                        banners.clear(); AppIcons.clear()
                         setContentView(View(this@HomeActivity).apply { setBackgroundColor(GROUND) })
                         main.postDelayed({ if (front) rebuildIfReleased() }, 1_000)
                     }
@@ -155,7 +153,7 @@ class HomeActivity : Activity() {
                     }
                     val pkg = u.lastPathSegment ?: return null
                     val isIcon = u.pathSegments.firstOrNull() == "icon"
-                    val img = (if (isIcon) iconImage(pkg) else bannerImage(pkg)) ?: return null
+                    val img = (if (isIcon) AppIcons.png(pkg) else bannerImage(pkg)) ?: return null
                     return WebResourceResponse(if (isIcon) "image/png" else "image/jpeg", null, ByteArrayInputStream(img))
                 }
             }
@@ -414,10 +412,10 @@ class HomeActivity : Activity() {
         val bmp = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(FLAP)
-        val banner = sharp(ri.activityInfo.packageName, ri.activityInfo.bannerResource) ?: ri.activityInfo.loadBanner(packageManager)
+        val banner = AppIcons.sharp(ri.activityInfo.packageName, ri.activityInfo.bannerResource) ?: ri.activityInfo.loadBanner(packageManager)
             ?: ri.activityInfo.applicationInfo.loadBanner(packageManager)
         if (banner != null) { banner.setBounds(0, 0, 640, 360); banner.draw(c) }
-        else iconTile(sharp(ri.activityInfo.packageName, ri.activityInfo.iconResource) ?: ri.loadIcon(packageManager), c)
+        else iconTile(AppIcons.sharp(ri.activityInfo.packageName, ri.activityInfo.iconResource) ?: ri.loadIcon(packageManager), c)
         val bytes = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it); bmp.recycle() }.toByteArray()
         banners[pkg] = bytes
         return bytes
@@ -435,30 +433,6 @@ class HomeActivity : Activity() {
         val size = 220
         c.drawBitmap(sq, null, android.graphics.Rect(320 - size / 2, 180 - size / 2, 320 + size / 2, 180 + size / 2), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
         sq.recycle()
-    }
-
-    // The dock's app icons. Drawn at 256 px from the app's sharpest icon (xxxhdpi where it has one),
-    // not the TV's own density: a TV runs at xhdpi, where most icons are 96 px, and those looked soft
-    // stretched over a dock tile on a big 4K screen (issue #17).
-    private fun iconImage(pkg: String): ByteArray? {
-        icons[pkg]?.let { return it }
-        val ri = tvApps().firstOrNull { it.activityInfo.packageName == pkg }
-        val d = ri?.let { sharp(pkg, it.activityInfo.iconResource) }
-            ?: try { sharp(pkg, packageManager.getApplicationInfo(pkg, 0).icon) ?: packageManager.getApplicationIcon(pkg) } catch (e: Exception) { return null }
-        val n = 256
-        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-        d.setBounds(0, 0, n, n); d.draw(Canvas(bmp))
-        val bytes = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it); bmp.recycle() }.toByteArray()
-        icons[pkg] = bytes
-        return bytes
-    }
-
-    /** An app's drawable at the highest density it ships (null if it has none we can read). */
-    private fun sharp(pkg: String, res: Int): Drawable? {
-        if (res == 0) return null
-        return try {
-            packageManager.getResourcesForApplication(pkg).getDrawableForDensity(res, DisplayMetrics.DENSITY_XXXHIGH, null)
-        } catch (e: Exception) { null }
     }
 
     override fun onDestroy() {

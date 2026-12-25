@@ -217,6 +217,11 @@ def note_over_app(d):
         try: call("/api/key", {"key": "down"}, token); said = "ok"
         except urllib.error.HTTPError as e: said = json.loads(e.read()).get("error_key")
         check("over another app the phone is told what the arrows need", said == "err_need_debug", said)
+        got = call("/api/apps", None, token)["apps"]; seen = [x["name"] for x in got if x.get("icon")]
+        check("the phone lists the TV's own apps", len(seen) > 0, seen)
+        if seen:
+            r = urllib.request.Request(f"http://127.0.0.1:15400/api/app-icon?package={got[0]['package']}&token={token}")
+            check("with their icons", urllib.request.urlopen(r, timeout=20).read()[:4] == b"\x89PNG")
         remote_pictures(token)
         now = int(d.sh("date +%s")) * 1000
         call("/api/prayer", {"items": [{"at": now + 6000, "text": "Asr, 15:33"}]}, token)

@@ -654,8 +654,22 @@
     said[id] = html;
     el.innerHTML = html;
   }
+  // The time of the city the person chose, as a Date whose local fields read it. The prayer times are that city's, and a TV
+  // that keeps another time zone (boxes come from the factory with one, and an old Android has old rules: Kazakhstan moved
+  // in 2024) showed a clock hours away from them. No city chosen, or an engine without that zone: the TV's own time (Halal TV).
+  var hereMemo = { tz: "", at: 0, by: 0 };
+  function hereNow() {
+    var now = new Date(), tz = ST.place && WXCFG && WXCFG.timezone;
+    if (!tz || tz === "auto") return now;
+    if (hereMemo.tz !== tz || Math.abs(now - hereMemo.at) > 6e5) {
+      var by = 0;
+      try { by = Math.round((new Date(now.toLocaleString("en-US", { timeZone: tz })) - now) / 6e4) * 6e4; } catch (e) {}
+      hereMemo = { tz: tz, at: +now, by: isFinite(by) ? by : 0 };
+    }
+    return hereMemo.by ? new Date(+now + hereMemo.by) : now;
+  }
   function clock() {
-    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    var d = hereNow(), h = d.getHours(), m = d.getMinutes();
     var mm = (m < 10 ? "0" : "") + m;
     var hm = CLOCK24 ? (h < 10 ? "0" : "") + h + ":" + mm : (h % 12 || 12) + ":" + mm;
     var clockText = hm + (CLOCK24 ? "" : "<small>" + esc(h < 12 ? t("am") : t("pm")) + "</small>");
@@ -2105,7 +2119,7 @@
     if (!window.KidsMode) return;
     window.KidsMode.init({
       t: t, esc: esc, iconUrl: iconUrl, TV: TV, api: api, keep: keep, kept: kept,
-      clock24: function () { return CLOCK24; },
+      clock24: function () { return CLOCK24; }, now: hereNow,
       online: function () { return !OFFLINE && data.bridge !== false; },
       colour: colourOf, avatar: avatarHTML,
       appName: function (pkg) {
@@ -2733,8 +2747,8 @@
     document.documentElement.classList.toggle("lifting", !!lift);
     gridItems = gridList();
     if (NIGHT) {
-      // the dock is as wide as what is in it; More apps uses all twelve columns
-      GRID_COLS = expanded ? 12 : Math.max(1, Math.min(12, gridItems.length));
+      // the dock is as wide as what is in it, More apps too: a few apps in a panel for twelve looked lost
+      GRID_COLS = Math.max(1, Math.min(12, gridItems.length));
       $("grid").style.gridTemplateColumns = "repeat(" + GRID_COLS + ", 7rem)";
     }
     $("grid").innerHTML = gridItems.map(appHTML).join("");
@@ -5135,7 +5149,7 @@
       refreshWeather();
       setInterval(refreshWeather, WX_EVERY * 60000);
     }
-    photo = photoForHour(new Date().getHours());
+    photo = photoForHour(hereNow().getHours());
     showPhoto();
     startVideo();
     photoTimer = setInterval(nextPhoto, PHOTO_MS);

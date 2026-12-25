@@ -67,11 +67,17 @@ object Tv {
         ctx.packageManager.getInstalledApplications(0).map { it.packageName }.toSet()
     } catch (e: Exception) { emptySet() }
 
+    /**
+     * The apps a person can open here: the ones made for TVs, then the ones they put on this TV themselves that have no TV
+     * version (a phone's Quran app from a USB stick). Android TV's own home does not show those at all (Halal TV).
+     */
     fun tvLaunchables(): List<android.content.pm.ResolveInfo> {
         val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
         // Fire TV's Appstore declares LAUNCHER, but no LEANBACK_LAUNCHER.
         val store = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage("com.amazon.venezia")
-        return (ctx.packageManager.queryIntentActivities(q, 0) + ctx.packageManager.queryIntentActivities(store, 0))
+        val phones = ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .filter { it.activityInfo.applicationInfo.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0 }
+        return (ctx.packageManager.queryIntentActivities(q, 0) + ctx.packageManager.queryIntentActivities(store, 0) + phones)
             .distinctBy { it.activityInfo.packageName }
     }
 
