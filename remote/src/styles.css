@@ -162,18 +162,6 @@ main { position: relative; z-index: 1; height: 100%; }
 
 /* Bottom controls */
 .controls { display: flex; gap: 10px; align-items: center; }
-/* Amber fill so Type on the TV stands out from Back / Home / Play (#216).
-   Slightly under --ctl so the four round buttons leave room for volume on a phone. */
-.controls .type-key {
-  width: 48px; height: 48px;
-  background: rgba(255, 159, 10, 0.92);
-  color: #1a1200;
-  border-color: rgba(255, 210, 120, 0.55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 20px rgba(0, 0, 0, 0.22);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-button.type-key:active { background: rgba(255, 179, 64, 0.98); }
 .volume { flex: 1; min-width: 0; height: var(--ctl); border-radius: calc(var(--ctl) / 2); display: flex; align-items: stretch; overflow: hidden; }
 .volume button { width: 48px; display: grid; place-items: center; flex: none; touch-action: pan-x; }
 .volume .vol-mid { flex: 1; min-width: 0; width: auto; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--ink-2); overflow: hidden; }
@@ -378,7 +366,6 @@ main.single { display: flex; flex-direction: column; padding-left: var(--sa-l); 
   /* Four round buttons plus volume: shrink a little so mute stays usable on narrow phones. */
   :root { --ctl: 48px; }
   .controls { gap: 6px; }
-  .controls .type-key { width: 44px; height: 44px; }
   .volume button { width: 36px; }
 }
 @media (max-width: 360px) {
@@ -386,7 +373,6 @@ main.single { display: flex; flex-direction: column; padding-left: var(--sa-l); 
   .seg button { padding: 0 9px; font-size: 14px; }
   .volume button { width: 34px; }
   .controls { gap: 5px; }
-  .controls .type-key { width: 40px; height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

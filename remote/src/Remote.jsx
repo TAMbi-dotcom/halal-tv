@@ -377,8 +377,8 @@ function useRepeat(fn) {
   };
 }
 
-// The bottom row, in thumb reach: back, home, play or pause, type, volume. Like Apple's TV Remote,
-// with one accent keyboard button so "Type on the TV" is findable without opening More (#216).
+// The bottom row, in thumb reach: back, home, play or pause, type, volume. Like Apple's TV Remote, with the
+// keyboard beside them, so that typing on the TV is found without opening More (couch-tv #216; amber there).
 export function Controls({ tv, onKey, onVolume, onType }) {
   const v = tv?.volume;
   const st = tv?.playing?.state;

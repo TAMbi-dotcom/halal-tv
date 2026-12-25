@@ -211,7 +211,9 @@
     var KEYS = /^(theme-\w+|lighter|glass|old-engine|depth-zoom|has-video|np-sync-colors|amb-fx|night|cd)$/, sig = "";
     var mine = function () { return (root.className + " " + document.body.className).split(/\s+/).filter(function (k) { return KEYS.test(k); }).sort().join(" "); };
     sig = mine();
-    var classes = new MutationObserver(function () { var n = mine(); if (n !== sig) { sig = n; off(); soon(); } });
+    var plain = function () { return root.classList.contains("lighter"); };   // no glass there: nothing to do on a press (Halal TV)
+    var watch = function () {};
+    var classes = new MutationObserver(function () { var n = mine(); if (n !== sig) { sig = n; off(); watch(); soon(); } });
     classes.observe(root, { attributes: true, attributeFilter: ["class"] });
     classes.observe(document.body, { attributes: true, attributeFilter: ["class"] });
     // Keep watching sliding along: the live blur while it moves, a new picture once it stops
@@ -223,12 +225,15 @@
       .observe(shelf, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
     if (window.ResizeObserver) {
       var ro = new ResizeObserver(function () { soon(); }), seen = [];
-      var watch = function () { [].forEach.call(document.querySelectorAll(PANELS), function (el) { if (seen.indexOf(el) < 0) { seen.push(el); ro.observe(el); } }); };
+      watch = function () { [].forEach.call(document.querySelectorAll(PANELS), function (el) { if (seen.indexOf(el) < 0) { seen.push(el); ro.observe(el); } }); };
       watch();
-      new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
+      new MutationObserver(function (list) {
+        if (plain()) return;
+        for (var i = 0; i < list.length; i++) for (var n = list[i].addedNodes, k = 0; k < n.length; k++) if (n[k].nodeType === 1) { watch(); return; }   // words that change are no panels
+      }).observe(document.body, { childList: true, subtree: true });
     }
     // anything else that moved a panel: checked a moment after the remote stops
-    window.addEventListener("keyup", function () { setTimeout(function () { if (moved()) { off(); soon(0); } }, 400); }, true);
+    window.addEventListener("keyup", function () { if (!plain()) setTimeout(function () { if (moved()) { off(); soon(0); } }, 400); }, true);
     window.addEventListener("resize", function () { off(); soon(); });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) soon(); });
     soon(1000);

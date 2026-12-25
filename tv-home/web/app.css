@@ -2097,6 +2097,9 @@ html.lighter .ayat-card, html.lighter .ayat-foot, html.lighter .pr-card { text-s
    of an empty page and a half drawn frame. It always shows within 6 seconds. */
 html.home-wait, html.home-wait body { background: #000 !important; }
 html.home-wait body > * { visibility: hidden !important; }
+/* An old WebView (Android TV 9) lets every element fade from "no style yet" to its first style: the dark screens over the
+   home, the idle clock among them, faded out over the black. Nothing moves until the home is shown. */
+html.home-wait *, html.home-wait *::before, html.home-wait *::after { transition: none !important; }
 html.home-in body { animation: home-in 450ms ease-out both; }
 @keyframes home-in { from { opacity: 0; } to { opacity: 1; } }
 

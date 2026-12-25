@@ -1430,6 +1430,11 @@
   // guards matter on TVs that do not, and for the screen-off mode, which has no pause).
   function covered() { return PAGE_PAUSED || document.hidden; }
   function active() { return !covered() && !screenOffActive; }
+  // Halal TV: a page that Android let go starts on the scene it was left on: the picture of the home that stands in
+  // meanwhile (HomeActivity.kt) shows that one.
+  var SCENE_KEY = "tvhome.scene";
+  function keepScene() { try { if (NIGHT && !MOCK && !PREVIEW && SCENES[scene]) localStorage.setItem(SCENE_KEY, SCENES[scene].own ? "own" : SCENES[scene].id); } catch (e) {} }
+  function keptScene() { try { return localStorage.getItem(SCENE_KEY) || ""; } catch (e) { return ""; } }
   function nextScene() {
     if (zone !== "settings" && active() && sceneMayChange()) {
       if (SUN_SYNC) applySunSync();
@@ -5816,7 +5821,7 @@
     // Halal TV: how making this the home screen went (HomeActivity.beginHome): press, done, help, declined
     homeStep: function (s) { homeStep(s); },
     // an app is in front: the video background stops until the home is back
-    pause: function () { saveFocusNow(); PAGE_PAUSED = true; pauseVideo(); },
+    pause: function () { saveFocusNow(); keepScene(); PAGE_PAUSED = true; pauseVideo(); },
     // the launcher's file picker has copied the chosen photos into its own storage (Home settings)
     photosAdded: function (names) { photosAdded(names); },
     // the launcher's updater has news (Updater.kt)
@@ -5865,8 +5870,9 @@
       // ?scene=fog starts on that scene, for previews (?scene=own: the first of the household's
       // photos; ?scene=<id>: one of your own scenes)
       var first = (Q.match(/[?&]scene=([a-z0-9]+)/) || [])[1];
-      if (!first && SUN_SYNC) first = sunTargetScene();
-      showScene(Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first)));
+      if (!first) first = SUN_SYNC ? sunTargetScene() : keptScene();
+      scene = Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first));   // no scene before it to fade from
+      showScene(scene);
       if (SCENES.length > 1) setInterval(nextScene, SCENE_MS);
       // the soft tap's audio context, made while the home is idle: made on the first key press it
       // cost that press 112 ms on an LG NANO83 (webOS 26), so the first press after every return

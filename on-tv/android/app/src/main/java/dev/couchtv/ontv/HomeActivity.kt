@@ -84,6 +84,7 @@ class HomeActivity : Activity() {
     private fun release() {
         val w = web ?: return
         if (front || isFinishing || isDestroyed) return
+        layCover()   // behind a see-through screen (the TV's settings) the home is only paused: its picture is not up yet
         web = null; ready = false
         banners.clear(); AppIcons.clear()
         root.removeView(w)   // the picture of the home (cover) stays in its place
@@ -236,6 +237,7 @@ class HomeActivity : Activity() {
                 override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                     android.util.Log.w("couchtv.home", "home page process gone (crashed=${detail.didCrash()})")
                     if (web === view) {
+                        if (!front) layCover()
                         web = null; ready = false
                         banners.clear(); AppIcons.clear()
                         root.removeView(view)

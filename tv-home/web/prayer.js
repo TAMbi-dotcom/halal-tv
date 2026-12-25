@@ -392,9 +392,9 @@
   }
 
   function fmt(date, place, clock24) {
-    var o = { hour: "2-digit", minute: "2-digit", hour12: !clock24 };
+    var o = { hour: clock24 ? "2-digit" : "numeric", minute: "2-digit", hour12: !clock24 };   // 05:52, but 5:52 am
     if (tzOf(place)) o.timeZone = tzOf(place);
-    try { return fmtr(locale(), o).format(date); } catch (e) {
+    try { var out = fmtr(locale(), o).format(date); return clock24 ? out.replace(/^24(?=\D)/, "00") : out; } catch (e) {   // some engines call midnight 24
       var h = date.getHours(), m = date.getMinutes();
       return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
     }
