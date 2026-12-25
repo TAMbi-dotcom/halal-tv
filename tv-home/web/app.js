@@ -646,19 +646,28 @@
   function tempText(c) { return WX_F ? Math.round(c * 9 / 5 + 32) + "°F" : c + "°"; }
   function wxText(w) { var k = WMO_KEY[w.code]; return k ? t(k) : (w.text || ""); }
 
+  // The clock ticks every 15 seconds and mostly says the same: only what changed is written, a slow TV pays for each write.
+  var said = {};
+  function say(id, html) {
+    var el = $(id);
+    if (!el || said[id] === html) return;
+    said[id] = html;
+    el.innerHTML = html;
+  }
   function clock() {
     var d = new Date(), h = d.getHours(), m = d.getMinutes();
     var mm = (m < 10 ? "0" : "") + m;
     var hm = CLOCK24 ? (h < 10 ? "0" : "") + h + ":" + mm : (h % 12 || 12) + ":" + mm;
-    $("time").innerHTML = hm + (CLOCK24 ? "" : "<small>" + esc(h < 12 ? t("am") : t("pm")) + "</small>");
+    var clockText = hm + (CLOCK24 ? "" : "<small>" + esc(h < 12 ? t("am") : t("pm")) + "</small>");
+    say("time", clockText);
     var loc = window.I18N ? window.I18N.locale() : "en-AU";
     var day = d.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
     day = day.charAt(0).toUpperCase() + day.slice(1);   // "lunes 27 de octubre" starts a line on screen
     var w = NIGHT && WX_SHOW && data.weather && data.weather.temp != null ? data.weather : null;
-    $("date").innerHTML = '<span class="dline">' + esc(day) + (w ? '<span class="wx">' + wxIcon(w) + esc(tempText(w.temp)) +
-      '<span class="ww"> ' + esc(wxText(w)) + "</span></span>" : "") + "</span>";
-    var ic = $("idle-clock"), idate = $("idle-date"), iwx = $("idle-wx");
-    if (ic) ic.innerHTML = hm + (CLOCK24 ? "" : "<small>" + esc(h < 12 ? t("am") : t("pm")) + "</small>");
+    say("date", '<span class="dline">' + esc(day) + (w ? '<span class="wx">' + wxIcon(w) + esc(tempText(w.temp)) +
+      '<span class="ww"> ' + esc(wxText(w)) + "</span></span>" : "") + "</span>");
+    var idate = $("idle-date"), iwx = $("idle-wx");
+    say("idle-clock", clockText);
     if (idate) idate.textContent = day;
     if (iwx) {
       var wIdle = WX_SHOW && data.weather && data.weather.temp != null ? data.weather : null;
@@ -1083,6 +1092,7 @@
     a.setLighter(LIGHTER || OLD_ENGINE);
     a.setEnabled(WX_AMBIENT && WX_SHOW);
     a.setSunGradeEnabled(WX_SUN_GRADE && !LIGHTER && !OLD_ENGINE);
+    document.documentElement.classList.toggle("amb-fx", (WX_AMBIENT && WX_SHOW || WX_SUN_GRADE) && !LIGHTER && !OLD_ENGINE);
     updateAmbientWeather();
   }
 
@@ -2765,7 +2775,7 @@
 
   // ---------------- focus ----------------
   function clearFocus() {
-    shelfEls.concat(gridEls, quickEls).forEach(function (el) { if (el) el.classList.remove("focus"); });
+    shelfEls.concat(gridEls, quickEls).forEach(function (el) { if (el && el.classList.contains("focus")) el.classList.remove("focus"); });
     $("people").classList.remove("focus");
     Array.prototype.forEach.call($("people").children, function (el) { el.classList.remove("focus"); });
   }
@@ -4807,8 +4817,24 @@
   }
   setTimeout(awakeForIdle, 3000);
 
+  // The focused tile's sway and glint play for a few seconds once the remote has rested, then hold still: a running
+  // animation makes the TV draw the whole screen on every frame, and started on the press itself it was drawn all through
+  // a move along the row (from couch-tv, docs/PERFORMANCE.md there).
+  var SETTLE_MS = 6000, HOLD_MS = 900, settleTimer = 0;
+  function unsettle() {
+    var c = document.documentElement.classList;
+    if (!c.contains("settled")) c.add("settled");
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(function () {
+      c.remove("settled");
+      settleTimer = setTimeout(function () { c.add("settled"); }, SETTLE_MS);
+    }, HOLD_MS);
+  }
+  unsettle();
+
   document.addEventListener("keydown", function (e) {
     lastKeyAt = Date.now();
+    unsettle();
     awakeForIdle();
     resetSmartIdle();
     if (screenOffActive) {

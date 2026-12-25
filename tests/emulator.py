@@ -187,7 +187,10 @@ def tv(api, kind, apk):
     note_over_app(d)
     check("no error in the page", not d.web(), "; ".join(d.web()[:3])); check("still running", d.alive())
     say("memory", re.sub(r"\s+", " ", " ".join(re.findall(r"TOTAL(?: PSS)?:?\s+\d+", d.sh(f"dumpsys meminfo {PKG}", ok=False))[:2])))
-    say("restart"); d.adb("reboot", ok=False); time.sleep(20); d.boot(); time.sleep(25); d.shot("20-after-restart")
+    rights = lambda: re.sub(r"\s+", " ", d.sh(f"appops get {PKG}", ok=False))[:300]
+    (OUT / "logcat-before-restart.txt").write_text(d.adb("logcat", "-d", "-t", "6000", ok=False))
+    say("restart, as from the TV's own menu; rights now:", rights()); d.sh("svc power reboot", ok=False); time.sleep(20); d.boot(); time.sleep(25); d.shot("20-after-restart")
+    say("rights after the restart:", rights())
     check("after a restart the TV shows Halal TV", d.front().startswith(PKG), d.front()); home_press(d, name="21-home-after-restart")
     d.close()
 
@@ -207,9 +210,12 @@ def note_over_app(d):
         now = int(d.sh("date +%s")) * 1000
         call("/api/prayer", {"items": [{"at": now + 6000, "text": "Asr, 15:33"}]}, token)
         d.sh("am start -a android.settings.SETTINGS", ok=False); say("over", d.front())
-        for i in range(9):
-            time.sleep(2.2); png = d.adb("exec-out", "screencap", "-p", binary=True)
-            (OUT / f"11-note-{i}.png").write_bytes(png)
+        first, seen = None, 0                                                 # it looks every 15 seconds, and the line stays for ten
+        for i in range(34):
+            png = d.adb("exec-out", "screencap", "-p", binary=True); first = first or png
+            if png != first and len(png) > 1000: seen += 1; (OUT / f"11-note-{seen}.png").write_bytes(png)
+            time.sleep(0.5)
+        check("a prayer line shows over another app", seen >= 3, f"in {seen} pictures of 34")
     except Exception as e: check("pairing and the prayer note", False, repr(e))
     d.sh("input keyevent KEYCODE_HOME"); time.sleep(3)
 

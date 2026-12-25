@@ -312,6 +312,7 @@ class HomeActivity : Activity() {
         @JavascriptInterface fun homeState(): String {
             val c = this@HomeActivity
             if (!App.homeEnabled(c)) return "ask"
+            if (HomeRole.keepsHome(c) && !FireHome.watchReady(c)) return "ask"   // the switch it needs has been turned off since
             val sure = Store.bool("home_works") || FireHome.watchHomes
             return if (sure || (HomeRole.held(c) && !HomeRole.keepsHome(c))) "held" else "ask"
         }

@@ -86,17 +86,17 @@ object PrayerNotify {
         }
     }
 
-    /** A toast stays 3.5 seconds: three in a row make the ten of the card. */
+    /** A toast stays 3.5 seconds, and Android 8 and 9 keep only one of an app's at a time: three, one after the other, make the ten of the card. */
     @Suppress("DEPRECATION")
-    private fun toast(ctx: Context, text: String) = main.post {
-        runCatching {
-            repeat(3) {
+    private fun toast(ctx: Context, text: String) {
+        for (k in 0L..2L) main.postDelayed({
+            if (k == 0L || !App.inForeground) runCatching {
                 Toast(ctx).apply {
                     view = card(ctx, text); duration = Toast.LENGTH_LONG
                     setGravity(Gravity.TOP or Gravity.END, dp(ctx, 32f), dp(ctx, 28f))
                 }.show()
-            }
-        }.onFailure { Log.w(TAG, "prayer note", it) }
+            }.onFailure { Log.w(TAG, "prayer note", it) }
+        }, k * 3_500)
     }
 
     private fun card(ctx: Context, text: String) = LinearLayout(ctx).apply {

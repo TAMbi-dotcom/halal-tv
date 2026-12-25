@@ -304,7 +304,7 @@ object FireHome {
         bringForward()
     }
     private const val JUMP_GAP_MS = 1200L
-    private const val FRONT_CHECK_MS = 800L   // Android 10: how long to wait before checking the move worked
+    private const val FRONT_CHECK_MS = 800L   // Android 10 and 11: how long to wait before checking the move worked
     private val recheck = android.os.Handler(android.os.Looper.getMainLooper())
     private val again = Runnable { if (amazonHomeInFront) { Log.i(TAG, "Amazon's home still in front after the gap"); jump() } }
 
@@ -313,19 +313,19 @@ object FireHome {
      * (the app-switch delay). Seen on a Fire TV Cube (3rd gen, Fire OS 7.7.1.7): Amazon's home stayed up
      * for 5 s, and another press in that time buried the held start under Amazon's home for good.
      * Moving this app's own task to the front is not an activity start and was not held there. Only
-     * when the home is the top of that task (setup shares it). Before the home has ever opened, and on
-     * Android 11 and newer (background start limits): a normal start, as before.
+     * when the home is the top of that task (setup shares it). Before the home has ever opened: a normal start.
      *
      * Halal TV: every TV with Android 9 or older, not only a Fire TV, moves the task: the same 5 s apply there, and
      * the Home press is what brings this home forward on them (HomeKey.kt).
      *
      * Android 10 (SDK 29), any TV, since issue #202: a Hisense Android TV 10 held the start for about 5 s
-     * after a Home press and the home never came back. Android may quietly refuse the move there, so
-     * [FRONT_CHECK_MS] later we check the home is in front and start it normally if not.
+     * after a Home press and the home never came back. Android 11 holds it too (4.5 to 4.8 s on its TV emulator).
+     * Android may quietly refuse the move there, so [FRONT_CHECK_MS] later we check the home is in front and
+     * start it normally if not. Android 12 and newer hold nothing back: a normal start.
      */
     fun bringForward() {
         val sdk = android.os.Build.VERSION.SDK_INT
-        if (sdk >= 30) { App.openHome(fromWatch = true); return }
+        if (sdk >= 31) { App.openHome(fromWatch = true); return }
         val task = runCatching {
             App.instance.getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull {
                 it.taskInfo.topActivity?.className == HomeActivity::class.java.name
@@ -334,7 +334,7 @@ object FireHome {
         if (task != null && runCatching { task.moveToFront() }.isSuccess) {
             Log.i(TAG, "Amazon's home came forward: moved the home's task to the front")
             HomeActivity.home()
-            if (sdk == 29) recheck.postDelayed({
+            if (sdk >= 29) recheck.postDelayed({
                 if (!HomeActivity.isInFront()) {
                     Log.i(TAG, "the move to front did not show the home: starting it")
                     App.openHome(fromWatch = true)
