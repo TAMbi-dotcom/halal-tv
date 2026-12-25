@@ -10,6 +10,8 @@ Needs ANDROID_HOME with the command line tools; downloads the system images it u
 import json, os, pathlib, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
 SDK = pathlib.Path(os.environ["ANDROID_HOME"])
+# one place for the virtual devices: with XDG_CONFIG_HOME set (GitHub's runners) avdmanager writes them elsewhere than the emulator looks
+AVDS = pathlib.Path(os.environ.setdefault("ANDROID_AVD_HOME", str(pathlib.Path.home() / ".android/avd"))); AVDS.mkdir(parents=True, exist_ok=True)
 PKG, CLS = "org.halaltv.tv", "dev.couchtv.ontv"
 OUT = pathlib.Path(".")
 T0 = time.time()
