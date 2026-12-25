@@ -1786,6 +1786,7 @@
           var asma = null;
           try { asma = window.HalalPrayer ? window.HalalPrayer.asmaOfDay(ST, WXCFG) : null; } catch (e) { }
           window.HalalAyat.start(ov, { asma: asma });
+          renderPrayer(false);   // the clock and the next prayer at the bottom straight away, not a minute later
           holdAwake(60);
         }
         ov.classList.add("active");

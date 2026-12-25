@@ -36,6 +36,8 @@
 //   kids=1              kids mode: Ruby, a kids profile on the couch, with a shelf of sample shows (all
 //                       animated, so no real faces) and two allowed apps. The parent PIN is 1234.
 //                       kids=empty: the same profile with nothing on the shelf yet
+//   apps=ru             Halal TV: a home in Antalya with the apps of a Russian speaking family, and the
+//                       streaming question already answered (apps=ru-new: not answered yet)
 //   cards=1             custom cards (home.custom_cards): three sample cards at the end of the row
 //   update=1            Home settings, Updates, with a pretend 0.4 waiting (update=latest: none
 //                       newer; update=allow: the TV has not let Home install apps yet;
@@ -55,6 +57,10 @@
   var NAMES = ["Alex", "Sam", "Jordan", "Riley", "Casey", "Morgan", "Taylor", "Jamie"];
   var cfg = { weather: { lat: -33.8688, lon: 151.2093, place: "Sydney", timezone: "Australia/Sydney" },
     default_tv: "living-room", tvs: [{ id: "living-room", name: "Living room" }], home: {} };
+  if (arg("apps")) {
+    cfg.weather = { lat: 36.8969, lon: 30.7133, place: "Antalya", timezone: "Europe/Istanbul" };
+    if (arg("apps") === "ru") try { localStorage.setItem("mock:tvhome.stream.asked", "1"); } catch (e) {}
+  }
   var n = arg("people");
   if (n !== null) {
     cfg.people = NAMES.slice(0, Math.max(0, Math.min(8, parseInt(n, 10) || 0))).map(function (name) {
@@ -164,6 +170,15 @@
     ["au.com.foxtel.atv", "Foxtel", "#1b1b1b"], ["com.wbd.stream", "HBO Max", "#1c1c6b"],
     ["com.spotify.tv.android", "Spotify", "#121212"], ["com.google.android.youtube.tvmusic", "YouTube Music", "#141414"],
     ["tv.twitch.android.app", "Twitch", "#4b2a8c"], ["com.mediatek.wwtv.tvcenter", "Live TV", "#2a2a30"],
+    ["com.android.vending", "App Store", "#2a2a30"], ["com.android.tv.settings", "Settings", "#2a2a30"]
+  ];
+  if (arg("apps")) apps = [
+    ["com.google.android.youtube.tv", "YouTube", "#f2f2f2"], ["com.quran.labs.androidquran", "Quran", "#1d5b4f"],
+    ["com.vk.tv", "VK Видео", "#0b4bd8"], ["ru.rutube.app", "RUTUBE", "#14191f"],
+    ["ru.kinopoisk.tv", "Кинопоиск", "#1f1f1f"], ["com.yandex.browser.tv", "Браузер", "#f4f4f4"],
+    ["ru.start.androidmobile", "START", "#101014"], ["com.limehd.lite.tv", "Лайм HD TV", "#2d7d32"],
+    ["ru.tvigle.smarttv", "Tvigle", "#22314a"], ["org.videolan.vlc", "VLC", "#e8730c"],
+    ["com.netflix.ninja", "Netflix", "#ffffff"], ["com.amazon.amazonvideo.livingroom", "Prime Video", "#0f2a3d"],
     ["com.android.vending", "App Store", "#2a2a30"], ["com.android.tv.settings", "Settings", "#2a2a30"]
   ];
   var fresh = ["com.plexapp.android", "Plex", "#1f1f1f"];

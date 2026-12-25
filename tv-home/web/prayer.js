@@ -203,29 +203,63 @@
     }
   }
 
-  // Hijri: Umm al-Qura from the WebView's own calendar, moved by the correction in Home settings.
-  function hijriParts(date, c, place) {
-    var d = new Date(date.getTime() + c.hijri_adj * 864e5);
-    try {
-      var o = { year: "numeric", month: "numeric", day: "numeric" };
-      if (tzOf(place)) o.timeZone = tzOf(place);
-      var parts = fmtr("en-u-ca-islamic-umalqura-nu-latn", o).formatToParts(d), r = {};
-      parts.forEach(function (x) { if (x.type === "year" || x.type === "month" || x.type === "day") r[x.type] = parseInt(x.value, 10); });
-      if (r.year && r.month && r.day) return r;
-    } catch (e) {}
+  // The Hijri date. Both the calendar and the words are Halal TV's own, never the TV's: older WebViews
+  // add their own era to a Hijri year, and a Mi Box S wrote "1448 г. до н. э." (before Christ) in Russian.
+  // Umm al-Qura, 1440 to 1500 (September 2018 to November 2077): three hex digits for each year, bit 0
+  // for Muharram to bit 11 for Dhul-Hijjah, set when the month has 30 days. Checked day by day against
+  // ICU's islamic-umalqura calendar in tests/test_hijri.js.
+  var HJ_YEAR = 1440, HJ_START = 17785;   // 1 Muharram 1440 is 11 September 2018, in days since 1970
+  var HJ_MONTHS = ("2ba 5b5 5aa d55 a9a 92e 26e 55d ada 6d4 6a5 b27 a4d 4ad 56d b5a 754 f49 e92 d26 a56 356 6b5 " +
+    "baa b92 b25 68b a9b 55a ada 5b4 da9 b52 a9a 536 276 575 af2 6d4 6a9 555 2ad 4bd 9ba 574 b69 b52 a95 52d a5d " +
+    "4da ad9 6b2 e95 e2a c96 92e aad 56a d65 d4a").split(" ").map(function (x) { return parseInt(x, 16); });
+
+  // How each language writes it: {d} day, {m} month, {y} year, and the Hijra said after it ("г. по хиджре",
+  // "AH"). Turkish leaves that out, as Diyanet's own calendar does.
+  var HIJRI = {
+    en: { f: "{d} {m} {y} AH", m: ["Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Akhir", "Jumada al-Ula", "Jumada al-Akhirah", "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhul-Qa'dah", "Dhul-Hijjah"] },
+    ru: { f: "{d} {m} {y} г. по хиджре", m: ["мухаррама", "сафара", "раби-уль-авваля", "раби-уль-ахира", "джумада-ль-уля", "джумада-ль-ахира", "раджаба", "шаабана", "рамадана", "шавваля", "зуль-каада", "зуль-хиджжа"] },
+    ar: { f: "{d} {m} {y} هـ", m: ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"] },
+    tr: { f: "{d} {m} {y}", m: ["Muharrem", "Safer", "Rebiülevvel", "Rebiülahir", "Cemaziyelevvel", "Cemaziyelahir", "Recep", "Şaban", "Ramazan", "Şevval", "Zilkade", "Zilhicce"] },
+    es: { f: "{d} de {m} de {y} de la hégira", m: ["muharram", "safar", "rabi al-awwal", "rabi al-ajir", "yumada al-ula", "yumada al-ajira", "rayab", "shaabán", "ramadán", "shawwal", "du al-qada", "du al-hiyya"] },
+    it: { f: "{d} {m} {y} dell’Egira", m: ["muharram", "safar", "rabi al-awwal", "rabi al-akhir", "jumada al-ula", "jumada al-akhira", "rajab", "sha'ban", "ramadan", "shawwal", "dhu l-qa'da", "dhu l-hijja"] },
+    de: { f: "{d}. {m} {y} n. H.", m: ["Muharram", "Safar", "Rabi al-awwal", "Rabi al-achir", "Dschumada al-ula", "Dschumada al-achira", "Radschab", "Scha'ban", "Ramadan", "Schawwal", "Dhu l-Qa'da", "Dhu l-Hiddscha"] },
+    fr: { f: "{d} {m} {y} de l’hégire", m: ["mouharram", "safar", "rabi al-awwal", "rabi al-akhir", "joumada al-oula", "joumada al-akhira", "rajab", "chaabane", "ramadan", "chawwal", "dhou al-qi'da", "dhou al-hijja"] },
+    nl: { f: "{d} {m} {y} AH", m: ["muharram", "safar", "rabi al-awwal", "rabi al-achir", "djoemada al-oela", "djoemada al-achira", "radjab", "sja'ban", "ramadan", "sjawwal", "dhoe al-qa'da", "dhoe al-hiddja"] },
+    pl: { f: "{d} {m} {y} AH", m: ["muharram", "safar", "rabi al-awwal", "rabi al-achir", "dżumada al-ula", "dżumada al-achira", "radżab", "szaban", "ramadan", "szawwal", "zu al-kada", "zu al-hidżdża"] },
+    cs: { f: "{d}. {m} {y} AH", m: ["muharram", "safar", "rabí al-awwal", "rabí al-áchir", "džumádá al-úlá", "džumádá al-áchira", "radžab", "ša'bán", "ramadán", "šawwál", "zú al-ka'da", "zú al-hidždža"] },
+    pt: { f: "{d} de {m} de {y} da Hégira", m: ["muharram", "safar", "rabi al-awwal", "rabi al-akhir", "jumada al-ula", "jumada al-akhira", "rajab", "shaban", "ramadã", "shawwal", "dhul-qadah", "dhul-hijjah"] },
+    "sr-Latn-RS": { f: "{d}. {m} {y}. h. g.", m: ["muharrem", "safer", "rebiul-evvel", "rebiul-ahir", "džumadel-ula", "džumadel-uhra", "redžeb", "ša'ban", "ramazan", "ševval", "zul-ka'de", "zul-hidždže"] }
+  };
+
+  // The day at the place, moved by the correction in Home settings, counted in days since 1970.
+  function hijriDay(date, c, place) {
+    var d = ymd(date, tzOf(place));
+    return Math.round(Date.UTC(d[0], d[1] - 1, d[2]) / 864e5) + c.hijri_adj;
+  }
+  // null outside the table: a TV whose clock is not set yet (1970, 2015) shows no Hijri date rather than a wrong one.
+  function hijriOf(day) {
+    var n = day - HJ_START;
+    if (n < 0) return null;
+    for (var y = 0; y < HJ_MONTHS.length; y++) {
+      for (var m = 0; m < 12; m++) {
+        var len = 29 + (HJ_MONTHS[y] >> m & 1);
+        if (n < len) return { year: HJ_YEAR + y, month: m + 1, day: n + 1 };
+        n -= len;
+      }
+    }
     return null;
   }
+  function hijriParts(date, c, place) { return hijriOf(hijriDay(date, c, place)); }
+
+  // Arabic numbers the way this TV writes the times next to them: ١٢:٣٠ or 12:30, by its WebView.
+  function digits(n) {
+    if (lang() !== "ar" || !/[\u0660-\u0669]/.test(fmt(new Date(), null, true))) return String(n);
+    return String(n).replace(/\d/g, function (x) { return String.fromCharCode(0x0660 + +x); });
+  }
   function hijriText(date, c, place) {
-    var d = new Date(date.getTime() + c.hijri_adj * 864e5);
-    try {
-      var o = { year: "numeric", month: "long", day: "numeric" };
-      if (tzOf(place)) o.timeZone = tzOf(place);
-      var s = fmtr(locale() + "-u-ca-islamic-umalqura", o).format(d);
-      // drop the era the WebView adds ("AH", "г. х.", "هـ"), then put Arabic's own back
-      for (var i = 0; i < 3; i++) s = s.replace(/\s*(AH|A\.H\.|г\.(\s*х\.)?|هـ|H\.?)\s*$/i, "").trim();
-      s = s.replace(/^Hicri\s+/i, "");
-      return s + (lang() === "ar" ? " هـ" : "");
-    } catch (e) { return ""; }
+    var h = hijriParts(date, c, place), w = HIJRI[lang()] || HIJRI.en;
+    if (!h) return "";
+    return w.f.replace("{d}", digits(h.day)).replace("{m}", w.m[h.month - 1]).replace("{y}", digits(h.year));
   }
 
   function left(ms) {
@@ -257,9 +291,9 @@
   function eventDays(c, place, now) {
     var key = ymd(now, tzOf(place)).join("-") + "|" + c.hijri_adj + "|" + (place && place.timezone);
     if (evMemo.key === key) return evMemo.list;
-    var found = {}, list = [];
+    var found = {}, list = [], first = hijriDay(now, c, place);
     for (var i = 0; i <= 400 && list.length < EVENTS.length; i++) {
-      var at = new Date(now.getTime() + i * 864e5), h = hijriParts(at, c, place);
+      var at = new Date(now.getTime() + i * 864e5), h = hijriOf(first + i);
       if (!h) break;
       for (var j = 0; j < EVENTS.length; j++) {
         if (!found[j] && EVENTS[j].m === h.month && EVENTS[j].d === h.day) { found[j] = 1; list.push({ i: j, e: EVENTS[j], d: i, at: at }); }
@@ -331,7 +365,8 @@
   function lineText(ST, place, now, clock24) {
     var s = state(ST, place, now);
     if (!s || !s.c.show) return "";
-    return name(s.next.key) + " " + fmt(s.next.at, place, clock24) + " · " + hijriText(now, s.c, place);
+    var hd = hijriText(now, s.c, place);
+    return name(s.next.key) + " " + fmt(s.next.at, place, clock24) + (hd ? " · " + hd : "");
   }
 
   // A note when a prayer time comes, and a reminder the chosen minutes before. Each fires once.
