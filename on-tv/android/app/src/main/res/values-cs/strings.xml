@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Ovladač v telefonu</string>
+    <string name="phone_step1">1. Připojte telefon ke stejné Wi-Fi jako televizi.</string>
+    <string name="phone_step2">2. Namiřte fotoaparát telefonu na kód. Ovladač se otevře v prohlížeči, bez aplikace.</string>
+    <string name="phone_or">Nebo v telefonu otevřete %1$s a zadejte kód</string>
+    <string name="no_network">Televize zatím není připojená k síti.</string>
+    <string name="btn_home">Otevřít Halal TV</string>
+    <string name="btn_new_code">Nový kód</string>
+    <string name="btn_forget">Zapomenout všechny telefony</string>
+    <string name="phones_paired">Připojené telefony: %1$d</string>
+    <string name="service_title">Servis</string>
+    <string name="service_text">Ladění USB přidá ovladači v telefonu šipky a psaní a Halal TV může vypnout zbytečné aplikace výrobce. Halal TV funguje i bez něj.</string>
+    <string name="adb_on">Ladění USB: připojeno.</string>
+    <string name="adb_waiting">Televize se ptá „Povolit ladění USB?“. Zaškrtněte Vždy povolit a stiskněte Povolit.</string>
+    <string name="adb_off">Ladění USB: nepřipojeno.</string>
+    <string name="adb_pairing">Tato televize používá bezdrátové ladění. Spárujte ho z telefonu: %1$s</string>
+    <string name="btn_adb">Připojit</string>
+    <string name="btn_dev">Pro vývojáře</string>
+    <string name="btn_leave">Vrátit tlačítko Domů televizi</string>
+    <string name="leave_done">Tlačítko Domů znovu otevírá vlastní obrazovku televize.</string>
+    <string name="notif_channel">Ovladač v telefonu</string>
+    <string name="notif_text">Ovladač v telefonu je zapnutý</string>
+    <string name="toast_code">Kód telefonu: %1$s</string>
+    <string name="watch_desc">Vrátí Halal TV, když tlačítko Domů otevře vlastní obrazovku televize. Vidí jen to, která obrazovka se objevila, a nic dalšího nečte.</string>
+</resources>

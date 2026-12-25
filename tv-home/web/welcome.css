@@ -1,0 +1,84 @@
+/* Halal TV: the welcome (welcome.js). Loaded only while it is on screen. The brand's green and gold; one
+   column of large choices for the remote, and what they mean beside it. 1rem = 16px at 1920 wide (app.css). */
+.wel { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; display: none; background: #07120f; color: #f4f1e8; }
+.wel.on { display: flex; }
+.wel::before {   /* the arch of the icon, large and quiet, behind the right side */
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 53rem; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 560'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23174a3b'/%3E%3Cstop offset='1' stop-color='%230a1a15'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M70 560V270C70 130 200 90 300 20C400 90 530 130 530 270V560Z' fill='url(%23g)' stroke='%23d9b45a' stroke-opacity='.5' stroke-width='1.5'/%3E%3Cpath d='M92 560V276C92 148 212 110 300 48C388 110 508 148 508 276V560' fill='none' stroke='%23d9b45a' stroke-opacity='.22' stroke-width='1'/%3E%3C/svg%3E") center bottom / 92% auto no-repeat;
+}
+[dir="rtl"] .wel::before { right: 53rem; left: 0; }
+.welcoming .home, .welcoming .top, .welcoming .scenes, .welcoming .bg, .welcoming .bgvid { visibility: hidden; }
+
+.wel-main { position: relative; flex: none; display: flex; flex-direction: column; width: 53rem; padding: 3.75rem 0 3rem 5rem; }
+[dir="rtl"] .wel-main { padding: 3.75rem 5rem 3rem 0; }
+.wel-top { display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; margin-bottom: 2.75rem; }
+.wel-brand { display: flex; align-items: center; font-size: 1.75rem; line-height: 3rem; font-weight: 650; }
+.wel-brand svg { width: 3rem; height: 3rem; margin-right: 0.875rem; }
+[dir="rtl"] .wel-brand svg { margin: 0 0 0 0.875rem; }
+.wel-step { display: flex; align-items: center; font-size: 1.375rem; color: rgba(244, 241, 232, 0.66); }
+.wel-dots { display: flex; margin-left: 1.25rem; }
+[dir="rtl"] .wel-dots { margin: 0 1.25rem 0 0; }
+.wel-dots i { width: 0.625rem; height: 0.625rem; margin: 0 0.25rem; border-radius: 0.3125rem; background: rgba(244, 241, 232, 0.2); }
+.wel-dots i.past { background: rgba(236, 201, 128, 0.55); }
+.wel-dots i.now { width: 1.75rem; background: #ecc980; }
+.wel h1 { font-size: 3.25rem; line-height: 3.875rem; font-weight: 700; letter-spacing: -0.02em; }
+[lang="ar"] .wel h1, [dir="rtl"] .wel h1 { letter-spacing: 0; line-height: 4.5rem; }
+.wel-sub { margin-top: 1rem; font-size: 1.6875rem; line-height: 2.375rem; color: rgba(244, 241, 232, 0.78); }
+.wel-opts { position: relative; flex: 0 1 auto; min-height: 0; margin: 2.25rem -1rem 0; padding: 0.25rem 1rem; overflow: hidden; }
+html:not(.lighter) .wel-opts.more { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 4.5rem), rgba(0, 0, 0, 0.1)); mask-image: linear-gradient(180deg, #000 calc(100% - 4.5rem), rgba(0, 0, 0, 0.1)); }
+.wo { display: flex; align-items: center; min-height: 4.75rem; margin-bottom: 0.75rem; padding: 0.75rem 1.75rem; border-radius: 1.25rem; background: #13231e; font-size: 1.75rem; line-height: 2.25rem; font-weight: 600; }
+.wo-l { flex: 1; min-width: 0; }
+.wo-l small { display: block; margin-top: 0.125rem; font-size: 1.3125rem; line-height: 1.75rem; font-weight: 500; color: rgba(244, 241, 232, 0.6); }
+.wo-v { flex: none; max-width: 58%; display: flex; align-items: center; color: #ecc980; text-align: right; }
+.wo-v b { font-weight: 600; }
+.wo-v i { margin: 0 0.625rem; font-style: normal; font-weight: 500; opacity: 0.55; }
+[dir="rtl"] .wo-v { text-align: left; }
+.wo svg { flex: none; width: 2rem; height: 2rem; margin-right: 1rem; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; }
+[dir="rtl"] .wo svg { margin: 0 0 0 1rem; }
+.wo.main { box-shadow: inset 0 0 0 0.125rem rgba(236, 201, 128, 0.55); }
+.wo.focus { background: #ecc980; color: #14120a; box-shadow: none; }
+.wo.focus .wo-l small, .wo.focus .wo-v { color: rgba(20, 18, 10, 0.78); }
+.wel-hint { min-height: 2rem; margin-top: 1.25rem; font-size: 1.375rem; line-height: 2rem; color: rgba(244, 241, 232, 0.64); }
+.wel-type { display: none; margin-top: 1.75rem; padding: 0.875rem 1.75rem 1rem; border-radius: 1.25rem; background: #13231e; box-shadow: inset 0 0 0 0.1875rem rgba(236, 201, 128, 0.35); }
+.wel.typing .wel-type { display: block; }
+.wel.typing .wel-opts { margin-top: 1.25rem; }
+.wel-type.focus { box-shadow: inset 0 0 0 0.1875rem #ecc980; }
+.wel-type span { display: block; font-size: 1.3125rem; line-height: 1.75rem; color: rgba(244, 241, 232, 0.66); }
+.wel-type input { width: 100%; padding: 0; border: 0; outline: 0; background: none; color: #fff; font: 600 2rem/2.75rem "Inter", system-ui, sans-serif; caret-color: #ecc980; }
+
+.wel-side { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 11rem 0 3rem; }
+.wh { font: 400 4.25rem/8.5rem "Amiri Quran", "Noto Naskh Arabic", serif; text-align: center; color: #f0d9a4; }
+.wc { width: 30rem; }
+.wc-h { margin-bottom: 1.25rem; text-align: center; }
+.wc-h b { display: block; font-size: 2.25rem; line-height: 2.75rem; font-weight: 700; }
+.wc-h span { font-size: 1.375rem; line-height: 2rem; color: rgba(244, 241, 232, 0.7); }
+.wc ul { margin: 0; padding: 0; list-style: none; }
+.wc li { display: flex; justify-content: space-between; padding: 0.5rem 0.5rem; border-bottom: 1px solid rgba(217, 180, 90, 0.18); font-size: 1.75rem; line-height: 2.375rem; }
+.wc li:last-child { border-bottom: 0; }
+.wc li b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.wc li.sun { color: rgba(244, 241, 232, 0.6); }
+.wc-f { margin-top: 1rem; text-align: center; font-size: 1.3125rem; line-height: 1.875rem; color: #ecc980; }
+.wc.big { width: 34rem; }
+.wc.big li { padding: 0.6875rem 0.5rem; font-size: 2.25rem; line-height: 2.875rem; }
+.wr { height: 34rem; }
+.wr-p { display: none; }
+.wr.press .wr-p { display: block; animation: wrp 1.6s ease-out infinite; transform-origin: 110px 262px; }
+.wr.done .wr-b { fill: #9fe0b8; }
+@keyframes wrp { from { transform: scale(1); opacity: 1; } to { transform: scale(2); opacity: 0; } }
+.wf { position: relative; width: 38rem; height: 21.375rem; border-radius: 1.25rem; background: #0c1210; box-shadow: 0 0 0 0.25rem #2b3431, 0 1.5rem 3rem rgba(0, 0, 0, 0.45); overflow: hidden; }
+.wf img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wf-n { position: absolute; top: 1.25rem; left: 50%; display: flex; align-items: center; white-space: nowrap; transform: translateX(-50%); padding: 0.75rem 1.5rem; border-radius: 1.5rem; background: rgba(8, 14, 12, 0.92); font-size: 1.375rem; line-height: 1.875rem; font-weight: 600; }
+.wf-n i { flex: none; width: 0.75rem; height: 0.75rem; margin-right: 0.75rem; border-radius: 50%; background: #ecc980; }
+[dir="rtl"] .wf-n i { margin: 0 0 0 0.75rem; }
+.wx { display: flex; flex-wrap: wrap; justify-content: center; width: 34rem; }
+.wx span { margin: 0.5rem; padding: 0.875rem 1.5rem; border-radius: 1rem; background: rgba(244, 241, 232, 0.1); font-size: 1.5rem; line-height: 2rem; font-weight: 600; }
+.wp { width: 34rem; text-align: center; }
+.wq { width: 19rem; height: 19rem; border-radius: 1rem; }
+.wp h2 { margin: 1.25rem 0 0.5rem; font-size: 1.875rem; line-height: 2.375rem; font-weight: 700; }
+.wp p { font-size: 1.4375rem; line-height: 2rem; color: rgba(244, 241, 232, 0.8); }
+.wp p.ok { color: #9fe0b8; font-weight: 650; }
+.wp p.or { margin-top: 0.75rem; color: rgba(244, 241, 232, 0.66); }
+.wp bdi { color: #ecc980; font-weight: 650; white-space: nowrap; }
+html:not(.lighter) .wel-main h1, html:not(.lighter) .wel-sub, html:not(.lighter) .wel-opts { animation: welin 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes welin { from { opacity: 0; transform: translateY(1rem); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wel-main h1, .wel-sub, .wel-opts, .wr.press .wr-p { animation: none !important; } .wr.press .wr-p { opacity: 0.6; transform: scale(1.35); } }

@@ -51,8 +51,22 @@ object FireHome {
                 .checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), App.instance.packageName) == AppOpsManager.MODE_ALLOWED
         }.getOrDefault(false)
 
+    /**
+     * Halal TV, any other TV: the Home button of a Google TV, and of some makers' TVs, opens their own home by name
+     * whatever Android's default home is. The usage events watch below works there too, with no computer, no ADB and
+     * no accessibility service (Google Play Protect blocks a downloaded app that has one): the person gives this app
+     * "Usage access", and from Android 10 "Display over other apps", once in the TV's own settings (the welcome,
+     * tv-home/web/welcome.js). Off until then.
+     */
+    var watchHomes: Boolean
+        get() = Store.bool("home_watch")
+        set(v) { Store.putBool("home_watch", v); if (v) { readHomes(); poke() } }
+
     private val wanted: Boolean
-        get() = isFireTv && App.homeEnabled(App.instance)
+        get() = App.homeEnabled(App.instance) && (isFireTv || watchHomes)
+
+    /** What the watch needs on this Android: usage access, and from Android 10 the right to open a screen from behind. */
+    fun watchReady(c: android.content.Context): Boolean = usageAllowed && (android.os.Build.VERSION.SDK_INT < 29 || android.provider.Settings.canDrawOverlays(c))
 
     /**
      * Amazon's launcher package also holds Fire OS's Settings screens (`.ui.MainSettingsActivity`)
@@ -146,6 +160,8 @@ object FireHome {
         if (!wanted) return
         selfEnableWatch()
         if (WatchService.connected) return   // event-driven: nothing to poll
+        if (!isFireTv && !usageAllowed) return   // the ADB log route below only knows Amazon's home
+        if (!isFireTv && homeClasses.isEmpty()) readHomes()
         if (!(usageAllowed || Adb.everAllowed || Adb.paired)) return
         synchronized(lock) {
             if (running) return
@@ -161,6 +177,7 @@ object FireHome {
      */
     private fun selfEnableWatch() {
         val c = App.instance
+        if (!WatchService.present(c)) return   // the app people download has no accessibility service (src/watch)
         if (c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         runCatching {
             val cr = c.contentResolver
@@ -177,7 +194,7 @@ object FireHome {
     private fun watch() {
         try {
             while (wanted && !WatchService.connected) {
-                if (usageAllowed) watchUsage() else watchAdb()
+                if (usageAllowed) watchUsage() else if (isFireTv) watchAdb()
                 Thread.sleep(3_000)
             }
         } catch (e: InterruptedException) {
@@ -191,7 +208,7 @@ object FireHome {
 
     /** App-usage events, polled while the screen is on. No ADB involved. */
     private fun watchUsage() {
-        Log.i(TAG, "watching for Amazon's home (usage events)")
+        Log.i(TAG, "watching for the TV's own home (usage events)")
         val usm = App.instance.getSystemService(UsageStatsManager::class.java)
         val power = App.instance.getSystemService(PowerManager::class.java)
         var since = System.currentTimeMillis()
@@ -209,10 +226,12 @@ object FireHome {
                 Log.i(TAG, "front: ${e.packageName}")
                 when {
                     isAmazonHome(e.packageName, e.className) -> amazonInFront = true
-                    e.packageName == BuildConfig.APPLICATION_ID || e.packageName == AMAZON_HOME -> amazonInFront = false
+                    // the homes this TV lists (readHomes), by their own screen: never their settings or search
+                    !isFireTv && e.packageName != BuildConfig.APPLICATION_ID && e.className != null && e.className in homeClasses -> amazonInFront = true
+                    !isFireTv || e.packageName == BuildConfig.APPLICATION_ID || e.packageName == AMAZON_HOME -> amazonInFront = false
                 }
             }
-            if (amazonInFront) { Log.i(TAG, "Amazon's home came forward, jumping"); jump() }
+            if (amazonInFront) { Log.i(TAG, "the TV's own home came forward, jumping"); jump() }
         }
     }
 
@@ -272,7 +291,7 @@ object FireHome {
      */
     private fun bringForward() {
         val sdk = android.os.Build.VERSION.SDK_INT
-        if (sdk >= 30 || (sdk < 29 && !isFireTv)) { App.openHome(); return }
+        if (sdk >= 30 || (sdk < 29 && !isFireTv)) { App.openHome(fromWatch = true); return }
         val task = runCatching {
             App.instance.getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull {
                 it.taskInfo.topActivity?.className == HomeActivity::class.java.name
@@ -284,12 +303,12 @@ object FireHome {
             if (sdk == 29) recheck.postDelayed({
                 if (!HomeActivity.isInFront()) {
                     Log.i(TAG, "the move to front did not show the home: starting it")
-                    App.openHome()
+                    App.openHome(fromWatch = true)
                 }
             }, FRONT_CHECK_MS)
         } else {
             Log.i(TAG, "Amazon's home came forward: starting the home")
-            App.openHome()
+            App.openHome(fromWatch = true)
         }
     }
 

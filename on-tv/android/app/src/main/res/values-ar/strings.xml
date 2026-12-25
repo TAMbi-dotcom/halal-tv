@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">جهاز التحكم على الهاتف</string>
+    <string name="phone_step1">1. صِل الهاتف بشبكة الواي فاي نفسها التي يتصل بها التلفاز.</string>
+    <string name="phone_step2">2. وجّه كاميرا الهاتف نحو الرمز. يفتح جهاز التحكم في المتصفح دون تطبيق.</string>
+    <string name="phone_or">أو افتح %1$s على الهاتف واكتب الرمز</string>
+    <string name="no_network">التلفاز غير متصل بالشبكة بعد.</string>
+    <string name="btn_home">افتح Halal TV</string>
+    <string name="btn_new_code">رمز جديد</string>
+    <string name="btn_forget">نسيان كل الهواتف</string>
+    <string name="phones_paired">الهواتف المتصلة: %1$d</string>
+    <string name="service_title">الخدمة</string>
+    <string name="service_text">يضيف تصحيح أخطاء USB أسهم التنقل والكتابة إلى جهاز التحكم على الهاتف، ويتيح لـ Halal TV إيقاف تطبيقات الشركة الزائدة. يعمل Halal TV بدونه أيضًا.</string>
+    <string name="adb_on">تصحيح أخطاء USB: متصل.</string>
+    <string name="adb_waiting">يسأل التلفاز «السماح بتصحيح أخطاء USB؟». اختر السماح دائمًا ثم اضغط السماح.</string>
+    <string name="adb_off">تصحيح أخطاء USB: غير متصل.</string>
+    <string name="adb_pairing">يستخدم هذا التلفاز التصحيح اللاسلكي. أقرنه من الهاتف: %1$s</string>
+    <string name="btn_adb">اتصال</string>
+    <string name="btn_dev">خيارات المطورين</string>
+    <string name="btn_leave">إعادة زر الشاشة الرئيسية إلى التلفاز</string>
+    <string name="leave_done">زر الشاشة الرئيسية يفتح شاشة التلفاز الأصلية من جديد.</string>
+    <string name="notif_channel">جهاز التحكم على الهاتف</string>
+    <string name="notif_text">جهاز التحكم على الهاتف يعمل</string>
+    <string name="toast_code">رمز الهاتف: %1$s</string>
+    <string name="watch_desc">يعيد Halal TV عندما يفتح زر الشاشة الرئيسية شاشة التلفاز نفسه. يرى فقط أي شاشة ظهرت ولا يقرأ شيئًا آخر.</string>
+</resources>

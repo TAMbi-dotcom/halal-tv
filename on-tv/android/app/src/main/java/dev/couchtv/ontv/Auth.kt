@@ -34,6 +34,9 @@ object Auth {
     /** The code to show on the TV now, or null if none is live. */
     fun currentPin(): String? = if (pin != null && System.currentTimeMillis() < pinUntil) pin else null
 
+    /** A code with at least a minute left, for a QR code on the screen (the one shown now, or a new one). */
+    @Synchronized fun livePin(): String = currentPin()?.takeIf { pinUntil - System.currentTimeMillis() > 60_000 } ?: newPin()
+
     fun onPin(fn: (String?) -> Unit) { synchronized(listeners) { listeners += fn } }
     fun offPin(fn: (String?) -> Unit) { synchronized(listeners) { listeners -= fn } }
     private fun notifyPin() { val p = currentPin(); synchronized(listeners) { listeners.toList() }.forEach { it(p) } }

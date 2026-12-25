@@ -55,6 +55,9 @@ object Adb {
 
     private val mgr by lazy { Manager(ctx) }
 
+    /** Another connection with the same key, for the phone to reach a TV on the Wi-Fi (TvInstall.kt). */
+    internal fun newLink(c: Context): AbsAdbConnectionManager = Manager(c.applicationContext)
+
     /** The app's ADB key pair, for the step-by-step diagnostic (AdbDiag). */
     fun keyPair(): Pair<PrivateKey, java.security.interfaces.RSAPublicKey> = mgr.key to (mgr.cert.publicKey as java.security.interfaces.RSAPublicKey)
 

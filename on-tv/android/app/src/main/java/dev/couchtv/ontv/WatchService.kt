@@ -55,6 +55,12 @@ class WatchService : AccessibilityService() {
     }
 
     companion object {
+        /** Only the "watch" build has this service in its manifest (src/watch): the app people download must not,
+         *  or Google Play Protect blocks installing it from a browser, Downloader or a file manager. */
+        fun present(c: android.content.Context): Boolean = runCatching {
+            c.packageManager.getServiceInfo(android.content.ComponentName(c, WatchService::class.java), 0); true
+        }.getOrDefault(false)
+
         @Volatile var connected = false
         @Volatile private var instance: WatchService? = null
         /** After "patchwall_replace" changes: start or stop filtering keys straight away. */

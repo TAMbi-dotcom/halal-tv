@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Télécommande sur le téléphone</string>
+    <string name="phone_step1">1. Connectez le téléphone au même Wi-Fi que le téléviseur.</string>
+    <string name="phone_step2">2. Visez le code avec l’appareil photo du téléphone. La télécommande s’ouvre dans le navigateur, sans application.</string>
+    <string name="phone_or">Ou ouvrez %1$s sur le téléphone et saisissez le code</string>
+    <string name="no_network">Le téléviseur n’est pas encore connecté à un réseau.</string>
+    <string name="btn_home">Ouvrir Halal TV</string>
+    <string name="btn_new_code">Nouveau code</string>
+    <string name="btn_forget">Oublier tous les téléphones</string>
+    <string name="phones_paired">Téléphones connectés : %1$d</string>
+    <string name="service_title">Entretien</string>
+    <string name="service_text">Le débogage USB ajoute les flèches et la saisie à la télécommande du téléphone et permet à Halal TV de désactiver les applications superflues du fabricant. Halal TV fonctionne aussi sans lui.</string>
+    <string name="adb_on">Débogage USB : connecté.</string>
+    <string name="adb_waiting">Le téléviseur demande « Autoriser le débogage USB ? ». Cochez Toujours autoriser puis appuyez sur Autoriser.</string>
+    <string name="adb_off">Débogage USB : non connecté.</string>
+    <string name="adb_pairing">Ce téléviseur utilise le débogage sans fil. Associez-le depuis le téléphone : %1$s</string>
+    <string name="btn_adb">Connecter</string>
+    <string name="btn_dev">Options pour les développeurs</string>
+    <string name="btn_leave">Rendre le bouton Accueil au téléviseur</string>
+    <string name="leave_done">Le bouton Accueil ouvre de nouveau l’écran du téléviseur.</string>
+    <string name="notif_channel">Télécommande sur le téléphone</string>
+    <string name="notif_text">La télécommande du téléphone est active</string>
+    <string name="toast_code">Code du téléphone : %1$s</string>
+    <string name="watch_desc">Ramène Halal TV quand le bouton Accueil ouvre l’écran propre au téléviseur. Voit seulement quel écran est apparu et ne lit rien d’autre.</string>
+</resources>

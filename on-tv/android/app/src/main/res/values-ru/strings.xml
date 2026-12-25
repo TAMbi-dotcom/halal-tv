@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Пульт на телефоне</string>
+    <string name="phone_step1">1. Подключите телефон к тому же Wi-Fi, что и телевизор.</string>
+    <string name="phone_step2">2. Наведите камеру телефона на код. Пульт откроется в браузере, приложение не нужно.</string>
+    <string name="phone_or">Или откройте на телефоне %1$s и введите код</string>
+    <string name="no_network">Телевизор пока не подключён к сети.</string>
+    <string name="btn_home">Открыть Halal TV</string>
+    <string name="btn_new_code">Новый код</string>
+    <string name="btn_forget">Забыть все телефоны</string>
+    <string name="phones_paired">Подключено телефонов: %1$d</string>
+    <string name="service_title">Обслуживание</string>
+    <string name="service_text">Отладка по USB добавляет пульту на телефоне стрелки и ввод текста, а Halal TV сможет отключать лишние приложения производителя. Halal TV работает и без неё.</string>
+    <string name="adb_on">Отладка по USB: подключена.</string>
+    <string name="adb_waiting">Телевизор спрашивает «Разрешить отладку по USB?». Отметьте «Всегда разрешать» и нажмите «Разрешить».</string>
+    <string name="adb_off">Отладка по USB: не подключена.</string>
+    <string name="adb_pairing">На этом телевизоре беспроводная отладка. Подключите её с телефона: %1$s</string>
+    <string name="btn_adb">Подключить</string>
+    <string name="btn_dev">Для разработчиков</string>
+    <string name="btn_leave">Вернуть кнопку «Домой» телевизору</string>
+    <string name="leave_done">Кнопка «Домой» снова открывает экран телевизора.</string>
+    <string name="notif_channel">Пульт на телефоне</string>
+    <string name="notif_text">Пульт на телефоне включён</string>
+    <string name="toast_code">Код для телефона: %1$s</string>
+    <string name="watch_desc">Возвращает Halal TV, когда кнопка «Домой» открывает экран самого телевизора. Видит только, какой экран открылся, и больше ничего не читает. На телевизорах Xiaomi, если вы это выберете, перехватывает ещё и кнопку PatchWall; остальные кнопки не трогает.</string>
+</resources>

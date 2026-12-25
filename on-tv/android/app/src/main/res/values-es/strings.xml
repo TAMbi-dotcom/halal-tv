@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Mando en el teléfono</string>
+    <string name="phone_step1">1. Conecta el teléfono a la misma red Wi-Fi que el televisor.</string>
+    <string name="phone_step2">2. Apunta la cámara del teléfono al código. El mando se abre en el navegador, sin aplicación.</string>
+    <string name="phone_or">O abre %1$s en el teléfono y escribe el código</string>
+    <string name="no_network">El televisor aún no está conectado a ninguna red.</string>
+    <string name="btn_home">Abrir Halal TV</string>
+    <string name="btn_new_code">Código nuevo</string>
+    <string name="btn_forget">Olvidar todos los teléfonos</string>
+    <string name="phones_paired">Teléfonos conectados: %1$d</string>
+    <string name="service_title">Servicio</string>
+    <string name="service_text">La depuración USB añade flechas y escritura al mando del teléfono y permite que Halal TV desactive las aplicaciones sobrantes del fabricante. Halal TV funciona también sin ella.</string>
+    <string name="adb_on">Depuración USB: conectada.</string>
+    <string name="adb_waiting">El televisor pregunta «¿Permitir depuración USB?». Marca Permitir siempre y pulsa Permitir.</string>
+    <string name="adb_off">Depuración USB: sin conectar.</string>
+    <string name="adb_pairing">Este televisor usa depuración inalámbrica. Vincúlala desde el teléfono: %1$s</string>
+    <string name="btn_adb">Conectar</string>
+    <string name="btn_dev">Opciones de desarrollador</string>
+    <string name="btn_leave">Devolver el botón Inicio al televisor</string>
+    <string name="leave_done">El botón Inicio vuelve a abrir la pantalla propia del televisor.</string>
+    <string name="notif_channel">Mando en el teléfono</string>
+    <string name="notif_text">El mando del teléfono está activo</string>
+    <string name="toast_code">Código del teléfono: %1$s</string>
+    <string name="watch_desc">Devuelve Halal TV cuando el botón Inicio abre la pantalla propia del televisor. Solo ve qué pantalla apareció; no lee nada más.</string>
+</resources>

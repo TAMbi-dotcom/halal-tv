@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Afstandsbediening op je telefoon</string>
+    <string name="phone_step1">1. Verbind de telefoon met dezelfde wifi als de tv.</string>
+    <string name="phone_step2">2. Richt de camera van de telefoon op de code. De afstandsbediening opent in de browser, zonder app.</string>
+    <string name="phone_or">Of open %1$s op de telefoon en typ de code</string>
+    <string name="no_network">De tv is nog niet met een netwerk verbonden.</string>
+    <string name="btn_home">Halal TV openen</string>
+    <string name="btn_new_code">Nieuwe code</string>
+    <string name="btn_forget">Alle telefoons vergeten</string>
+    <string name="phones_paired">Verbonden telefoons: %1$d</string>
+    <string name="service_title">Onderhoud</string>
+    <string name="service_text">USB-foutopsporing geeft de telefoonbediening pijltjes en typen en laat Halal TV overbodige apps van de fabrikant uitzetten. Halal TV werkt ook zonder.</string>
+    <string name="adb_on">USB-foutopsporing: verbonden.</string>
+    <string name="adb_waiting">De tv vraagt ‘USB-foutopsporing toestaan?’. Vink Altijd toestaan aan en druk op Toestaan.</string>
+    <string name="adb_off">USB-foutopsporing: niet verbonden.</string>
+    <string name="adb_pairing">Deze tv gebruikt draadloze foutopsporing. Koppel die vanaf de telefoon: %1$s</string>
+    <string name="btn_adb">Verbinden</string>
+    <string name="btn_dev">Ontwikkelaarsopties</string>
+    <string name="btn_leave">Home-knop teruggeven aan de tv</string>
+    <string name="leave_done">De Home-knop opent weer het eigen scherm van de tv.</string>
+    <string name="notif_channel">Afstandsbediening op je telefoon</string>
+    <string name="notif_text">De telefoonbediening staat aan</string>
+    <string name="toast_code">Telefooncode: %1$s</string>
+    <string name="watch_desc">Haalt Halal TV terug als de Home-knop het eigen scherm van de tv opent. Ziet alleen welk scherm verscheen en leest verder niets.</string>
+</resources>

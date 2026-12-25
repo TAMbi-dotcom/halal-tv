@@ -26,12 +26,25 @@
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
-    <!-- Fire TV home takeover without the TV's own ADB (some Fire OS builds block it): lets the
-         watcher see Amazon's home come forward. Optional, granted once over ADB from a computer. -->
+    <!-- The Home button watch (FireHome.kt): lets the app see the TV's own home come forward, on TVs whose
+         Home button opens it whatever the default home is. The person switches it on in the TV's settings
+         (Usage access), or the installer does over ADB. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
+    <!-- Updates in one press (Update.kt): Android's own installer, which asks the person first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- An old library asks for these without saying so (its manifest names no target Android); the app needs none of them. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- a box on a network cable; a phone held upright (PhoneActivity) -->
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
 
     <!-- See the TV's own home screens, so the Home button watch can tell a Home press from any other screen (#98). -->
     <queries>
@@ -52,20 +65,36 @@
         android:theme="@style/Couch"
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
-        android:supportsRtl="false">
+        android:supportsRtl="true">
 
-        <!-- The setup screen: the "Couch TV" tile in the TV's app list. -->
+        <!-- The app's icon, on a TV and on a phone (Device.kt): the home on a TV, "put it on my TV" on a phone. -->
         <activity
-            android:name=".SetupActivity"
+            android:name=".StartActivity"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:screenOrientation="landscape">
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The phone's code and the service screen on the TV. Exported for older installers, which open it by name. -->
+        <activity
+            android:name=".SetupActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape" />
+
+        <!-- On a phone: finds the TV on the Wi-Fi and puts Halal TV on it (PhoneActivity.kt, on-tv/web/phone/). -->
+        <activity
+            android:name=".PhoneActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale" />
 
         <!-- The home screen page. Reachable as a normal screen; it is HOME only through the alias below. -->
         <activity
@@ -99,24 +128,14 @@
                 android:value="Local-network server for a phone remote control of this TV" />
         </service>
 
-        <!-- Fire TV only, and only used when "Use as home screen" is on. Window-change events only:
-             it reads no screen content. FireHome switches it on with the secure-settings grant. -->
-        <service
-            android:name=".WatchService"
-            android:exported="false"
-            android:label="Halal TV home watch"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/watch_service" />
-        </service>
-
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- What Android's installer says about an update (Update.kt). Only our own PendingIntent reaches it. -->
+        <receiver android:name=".Update$Result" android:exported="false" />
     </application>
 </manifest>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Telefonda kumanda</string>
+    <string name="phone_step1">1. Telefonu televizyonla aynı Wi-Fi ağına bağlayın.</string>
+    <string name="phone_step2">2. Telefonun kamerasını koda tutun. Kumanda tarayıcıda açılır, uygulama gerekmez.</string>
+    <string name="phone_or">Ya da telefonda %1$s adresini açıp kodu yazın</string>
+    <string name="no_network">Televizyon henüz bir ağa bağlı değil.</string>
+    <string name="btn_home">Halal TV’yi aç</string>
+    <string name="btn_new_code">Yeni kod</string>
+    <string name="btn_forget">Tüm telefonları unut</string>
+    <string name="phones_paired">Bağlı telefon: %1$d</string>
+    <string name="service_title">Servis</string>
+    <string name="service_text">USB hata ayıklama, telefon kumandasına yön tuşlarını ve yazmayı ekler; Halal TV de üreticinin fazla uygulamalarını kapatabilir. Halal TV onsuz da çalışır.</string>
+    <string name="adb_on">USB hata ayıklama: bağlı.</string>
+    <string name="adb_waiting">Televizyon “USB hata ayıklamaya izin verilsin mi?” diye soruyor. Her zaman izin ver’i işaretleyip İzin ver’e basın.</string>
+    <string name="adb_off">USB hata ayıklama: bağlı değil.</string>
+    <string name="adb_pairing">Bu televizyon kablosuz hata ayıklama kullanıyor. Telefondan eşleştirin: %1$s</string>
+    <string name="btn_adb">Bağlan</string>
+    <string name="btn_dev">Geliştirici seçenekleri</string>
+    <string name="btn_leave">Ana ekran tuşunu televizyona geri ver</string>
+    <string name="leave_done">Ana ekran tuşu yine televizyonun kendi ekranını açıyor.</string>
+    <string name="notif_channel">Telefonda kumanda</string>
+    <string name="notif_text">Telefon kumandası açık</string>
+    <string name="toast_code">Telefon kodu: %1$s</string>
+    <string name="watch_desc">Ana ekran tuşu televizyonun kendi ekranını açtığında Halal TV’yi geri getirir. Yalnızca hangi ekranın açıldığını görür, başka hiçbir şeyi okumaz.</string>
+</resources>

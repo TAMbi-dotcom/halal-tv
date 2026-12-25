@@ -40,8 +40,9 @@ object Store {
     // ---------- settings the household can change from the phone (/setup) ----------
     val port get() = int("port", 5400)
 
-    fun people(): JSONArray = (str("people")?.let { runCatching { JSONArray(it) }.getOrNull() })
-        ?: JSONArray().put(JSONObject().put("id", "person1").put("name", "Person 1")).put(JSONObject().put("id", "person2").put("name", "Person 2"))
+    /** The people on the home's switch. Halal TV starts with nobody (couch-tv: "Person 1" and "Person 2"), so there is
+     *  no switch until the household adds names in Home settings, People. */
+    fun people(): JSONArray = (str("people")?.let { runCatching { JSONArray(it) }.getOrNull() }) ?: JSONArray()
 
     /** Weather place for the home screen. Defaults to a public example place; set your own in /setup. */
     fun weather(): JSONObject = (str("weather")?.let { runCatching { JSONObject(it) }.getOrNull() })
@@ -65,9 +66,10 @@ object Store {
         }))
         .put("default_tv", TV_ID)
         .put("mode", "on-tv")
-        // HDMI ports pinned as dock tiles, in the TV home's home.inputs shape (docs/CONFIG.md).
-        // Left out when none are set, so the home is exactly as before.
-        .also { c -> inputs().takeIf { it.length() > 0 }?.let { c.put("home", JSONObject().put("inputs", it)) } }
+        // hi_res: the 4K copies of the photos are not in this app (build.gradle.kts, copyWeb).
+        // inputs: HDMI ports pinned as dock tiles, in the TV home's home.inputs shape (docs/CONFIG.md),
+        // left out when none are set.
+        .put("home", JSONObject().put("hi_res", false).also { h -> inputs().takeIf { it.length() > 0 }?.let { h.put("inputs", it) } })
 
     /** Pinned inputs: [{port, label, icon, id?}], set from /api/settings "inputs". */
     fun inputs(): JSONArray = str("inputs")?.let { runCatching { JSONArray(it) }.getOrNull() } ?: JSONArray()

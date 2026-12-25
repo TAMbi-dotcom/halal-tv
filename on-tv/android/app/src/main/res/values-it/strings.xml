@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Telecomando sul telefono</string>
+    <string name="phone_step1">1. Collega il telefono alla stessa rete Wi-Fi del televisore.</string>
+    <string name="phone_step2">2. Inquadra il codice con la fotocamera del telefono. Il telecomando si apre nel browser, senza app.</string>
+    <string name="phone_or">Oppure apri %1$s sul telefono e scrivi il codice</string>
+    <string name="no_network">Il televisore non è ancora collegato a una rete.</string>
+    <string name="btn_home">Apri Halal TV</string>
+    <string name="btn_new_code">Nuovo codice</string>
+    <string name="btn_forget">Dimentica tutti i telefoni</string>
+    <string name="phones_paired">Telefoni collegati: %1$d</string>
+    <string name="service_title">Assistenza</string>
+    <string name="service_text">Il debug USB aggiunge frecce e scrittura al telecomando sul telefono e permette a Halal TV di disattivare le app superflue del produttore. Halal TV funziona anche senza.</string>
+    <string name="adb_on">Debug USB: collegato.</string>
+    <string name="adb_waiting">Il televisore chiede «Consentire debug USB?». Seleziona Consenti sempre e premi Consenti.</string>
+    <string name="adb_off">Debug USB: non collegato.</string>
+    <string name="adb_pairing">Questo televisore usa il debug wireless. Abbinalo dal telefono: %1$s</string>
+    <string name="btn_adb">Collega</string>
+    <string name="btn_dev">Opzioni sviluppatore</string>
+    <string name="btn_leave">Restituisci il tasto Home al televisore</string>
+    <string name="leave_done">Il tasto Home apre di nuovo la schermata del televisore.</string>
+    <string name="notif_channel">Telecomando sul telefono</string>
+    <string name="notif_text">Il telecomando sul telefono è attivo</string>
+    <string name="toast_code">Codice telefono: %1$s</string>
+    <string name="watch_desc">Riporta Halal TV quando il tasto Home apre la schermata del televisore. Vede solo quale schermata è apparsa e non legge altro.</string>
+</resources>

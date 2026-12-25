@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Controle no celular</string>
+    <string name="phone_step1">1. Conecte o celular ao mesmo Wi-Fi da TV.</string>
+    <string name="phone_step2">2. Aponte a câmera do celular para o código. O controle abre no navegador, sem aplicativo.</string>
+    <string name="phone_or">Ou abra %1$s no celular e digite o código</string>
+    <string name="no_network">A TV ainda não está conectada a uma rede.</string>
+    <string name="btn_home">Abrir o Halal TV</string>
+    <string name="btn_new_code">Novo código</string>
+    <string name="btn_forget">Esquecer todos os celulares</string>
+    <string name="phones_paired">Celulares conectados: %1$d</string>
+    <string name="service_title">Serviço</string>
+    <string name="service_text">A depuração USB dá setas e digitação ao controle no celular e deixa o Halal TV desativar aplicativos extras do fabricante. O Halal TV funciona sem ela também.</string>
+    <string name="adb_on">Depuração USB: conectada.</string>
+    <string name="adb_waiting">A TV pergunta “Permitir depuração USB?”. Marque Sempre permitir e pressione Permitir.</string>
+    <string name="adb_off">Depuração USB: não conectada.</string>
+    <string name="adb_pairing">Esta TV usa depuração sem fio. Pareie pelo celular: %1$s</string>
+    <string name="btn_adb">Conectar</string>
+    <string name="btn_dev">Opções do desenvolvedor</string>
+    <string name="btn_leave">Devolver o botão Início à TV</string>
+    <string name="leave_done">O botão Início volta a abrir a tela da própria TV.</string>
+    <string name="notif_channel">Controle no celular</string>
+    <string name="notif_text">O controle no celular está ligado</string>
+    <string name="toast_code">Código do celular: %1$s</string>
+    <string name="watch_desc">Traz o Halal TV de volta quando o botão Início abre a tela da própria TV. Só vê qual tela apareceu e não lê mais nada.</string>
+</resources>

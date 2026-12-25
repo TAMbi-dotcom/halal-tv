@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Daljinski na telefonu</string>
+    <string name="phone_step1">1. Povežite telefon na isti Wi-Fi kao televizor.</string>
+    <string name="phone_step2">2. Usmerite kameru telefona na kod. Daljinski se otvara u pregledaču, bez aplikacije.</string>
+    <string name="phone_or">Ili na telefonu otvorite %1$s i upišite kod</string>
+    <string name="no_network">Televizor još nije povezan na mrežu.</string>
+    <string name="btn_home">Otvori Halal TV</string>
+    <string name="btn_new_code">Novi kod</string>
+    <string name="btn_forget">Zaboravi sve telefone</string>
+    <string name="phones_paired">Povezanih telefona: %1$d</string>
+    <string name="service_title">Servis</string>
+    <string name="service_text">USB otklanjanje grešaka daje daljinskom na telefonu strelice i pisanje, a Halal TV može da isključi suvišne aplikacije proizvođača. Halal TV radi i bez toga.</string>
+    <string name="adb_on">USB otklanjanje grešaka: povezano.</string>
+    <string name="adb_waiting">Televizor pita „Dozvoliti USB otklanjanje grešaka?“. Označite Uvek dozvoli i pritisnite Dozvoli.</string>
+    <string name="adb_off">USB otklanjanje grešaka: nije povezano.</string>
+    <string name="adb_pairing">Ovaj televizor koristi bežično otklanjanje grešaka. Uparite ga sa telefona: %1$s</string>
+    <string name="btn_adb">Poveži</string>
+    <string name="btn_dev">Opcije za programere</string>
+    <string name="btn_leave">Vrati dugme Home televizoru</string>
+    <string name="leave_done">Dugme Home ponovo otvara ekran samog televizora.</string>
+    <string name="notif_channel">Daljinski na telefonu</string>
+    <string name="notif_text">Daljinski na telefonu je uključen</string>
+    <string name="toast_code">Kod za telefon: %1$s</string>
+    <string name="watch_desc">Vraća Halal TV kada dugme Home otvori ekran samog televizora. Vidi samo koji se ekran pojavio i ne čita ništa drugo.</string>
+</resources>

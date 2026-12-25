@@ -39,6 +39,9 @@
 //   apps=ru             Halal TV: a home in Antalya with the apps of a Russian speaking family, and the
 //                       streaming question already answered (apps=ru-new: not answered yet)
 //   cards=1             custom cards (home.custom_cards): three sample cards at the end of the row
+//   welcome=1           Halal TV's first run (welcome.js) with a pretend TV app: welcome=google is a Google TV,
+//                       whose Home button needs the two switches; tz=Europe/Moscow and country=RU: where the TV
+//                       stands; on "Press Home on the remote", the H key is the Home button
 //   update=1            Home settings, Updates, with a pretend 0.4 waiting (update=latest: none
 //                       newer; update=allow: the TV has not let Home install apps yet;
 //                       update=ask: nobody has answered "tell you about new versions?" yet)
@@ -127,6 +130,30 @@
   // javascript: link and a script in its title, which must show as plain text and open nothing
   if (arg("cards")) cfg.home.custom_cards = true;
   window.COUCH_CONFIG = cfg;
+
+  // ---------- the TV app's side of the welcome (on-tv HomeActivity, Native), for ?welcome= ----------
+  if (arg("welcome")) {
+    var rights = { usage: false, overlay: arg("overlay") === "1" }, works = false, phones = 0, waiting = false;
+    var google = arg("welcome") === "google";
+    var stepTo = function (s) { if (window.tv && window.tv.homeStep) window.tv.homeStep(s); };
+    window.MOCK_TVOS = {
+      facts: function () { return JSON.stringify({ sdk: 34, brand: "Preview", model: "Preview", ram: 2048, cores: 4, weak: false, timezone: arg("tz") || "Europe/Istanbul", country: arg("country") || "" }); },
+      homeState: function () { return works ? "held" : "ask"; },
+      home: function () { return JSON.stringify({ on: works, held: works, works: works, usage: rights.usage, overlay: rights.overlay, overlay_needed: true, watch: false, way: "role", google_tv: google }); },
+      requestHome: function () { waiting = true; setTimeout(function () { stepTo("press"); }, 400); return true; },
+      openAccess: function (which) { setTimeout(function () { rights[which] = true; if (window.tv) window.tv.resume(); }, 900); return true; },
+      leaveHome: function () { works = false; return true; },
+      phoneLink: function () {
+        return JSON.stringify({ url: "http://192.168.1.42:5400/", pin: "482913", phones: phones, qr: MOCK_QR });
+      }
+    };
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "h" && waiting && document.activeElement.tagName !== "INPUT") { waiting = false; works = true; stepTo("done"); }
+      if (e.key === "p" && document.activeElement.tagName !== "INPUT") phones = 1;
+    });
+    // the code for http://192.168.1.42:5400/#pin=482913, as rows like Qr.kt's
+    var MOCK_QR = ("11111110110101101101101111111 10000010010111110111001000001 10111010010100100010001011101 10111010101010000101101011101 10111010101010000011001011101 10000010100100001111101000001 11111110101010101010101111111 00000000100111011110000000000 10001011100101000001111111001 00101101001101101110101111111 00010111011110001001100000001 11100000100010100110110100011 10100011011111110101011111010 00110100100000000001100001111 00000010000111111100001000001 10101000100101011010000100111 10101011100001011101111101010 10000100100111100111110000011 00101111000010000100110011101 00100000010010111010101011111 11110110111011110111111111001 00000000101100000011100010101 11111110111111100101101011101 10000010010001011011100011111 10111010111001010000111110010 10111010011010101011101111100 10111010001100100100011000111 10000010010000011011101110011 11111110100101101011100111110").split(" ");
+  }
 
   // ---------- the launcher's updater (Updater.kt), for ?update= ----------
   // Downloads in about three seconds, shows the installer's question for three more, then reports

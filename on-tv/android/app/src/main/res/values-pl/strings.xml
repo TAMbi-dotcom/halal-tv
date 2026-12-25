@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Pilot w telefonie</string>
+    <string name="phone_step1">1. Połącz telefon z tą samą siecią Wi-Fi co telewizor.</string>
+    <string name="phone_step2">2. Skieruj aparat telefonu na kod. Pilot otworzy się w przeglądarce, bez aplikacji.</string>
+    <string name="phone_or">Albo otwórz w telefonie %1$s i wpisz kod</string>
+    <string name="no_network">Telewizor nie jest jeszcze połączony z siecią.</string>
+    <string name="btn_home">Otwórz Halal TV</string>
+    <string name="btn_new_code">Nowy kod</string>
+    <string name="btn_forget">Zapomnij wszystkie telefony</string>
+    <string name="phones_paired">Połączone telefony: %1$d</string>
+    <string name="service_title">Serwis</string>
+    <string name="service_text">Debugowanie USB dodaje do pilota w telefonie strzałki i pisanie, a Halal TV może wyłączyć zbędne aplikacje producenta. Halal TV działa też bez niego.</string>
+    <string name="adb_on">Debugowanie USB: połączone.</string>
+    <string name="adb_waiting">Telewizor pyta „Zezwolić na debugowanie USB?”. Zaznacz Zawsze zezwalaj i naciśnij Zezwól.</string>
+    <string name="adb_off">Debugowanie USB: niepołączone.</string>
+    <string name="adb_pairing">Ten telewizor używa debugowania bezprzewodowego. Sparuj je z telefonu: %1$s</string>
+    <string name="btn_adb">Połącz</string>
+    <string name="btn_dev">Opcje programisty</string>
+    <string name="btn_leave">Oddaj przycisk Home telewizorowi</string>
+    <string name="leave_done">Przycisk Home znowu otwiera własny ekran telewizora.</string>
+    <string name="notif_channel">Pilot w telefonie</string>
+    <string name="notif_text">Pilot w telefonie jest włączony</string>
+    <string name="toast_code">Kod telefonu: %1$s</string>
+    <string name="watch_desc">Przywraca Halal TV, gdy przycisk Home otworzy własny ekran telewizora. Widzi tylko, który ekran się pojawił, i nie czyta niczego więcej.</string>
+</resources>

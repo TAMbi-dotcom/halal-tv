@@ -624,8 +624,11 @@
     if (zone !== "shelf") showPhoto();
   }
 
+  // What the TV app says it runs on (on-tv Device.facts): memory, cores, Android version, time zone.
+  function tvFacts() { try { return TV && TV.facts ? JSON.parse(TV.facts()) || {} : {}; } catch (e) { return {}; } }
   function lowEnd() {
     var mem = 0, ua = "";
+    if (tvFacts().weak) return true;
     try { mem = navigator.deviceMemory || 0; ua = navigator.userAgent || ""; } catch (e) {}
     return (mem > 0 && mem <= 2) || /MIBOX|\bAFT[A-Z0-9]|Android [5-8][;.]/i.test(ua) || /[?&]lowend\b/.test(Q);
   }
@@ -2782,6 +2785,7 @@
   function paintFocus() {
     saveFocusSoon();
     if (zone === "settings") { renderSettings(); return; }
+    if (zone === "welcome") return;   // the welcome covers the home and paints its own focus
     if (zone === "smart") { window.smartHome.paint(); return; }
     if (zone === "ambient") { renderAmbientMusic(); return; }
     clearFocus();
@@ -2860,6 +2864,7 @@
     touched = true;
     if (document.documentElement.dir === "rtl") dx = -dx;
     if (zone === "settings") { setMove(dx, dy); return; }
+    if (zone === "welcome") { if (window.HalalWelcome) window.HalalWelcome.move(dx, dy); return; }
     if (zone === "smart") { window.smartHome.move(dx, dy); return; }
     if (zone === "gear") { if (dy) { gi = Math.max(0, Math.min(1, gi + dy)); renderGear(); } return; }
     if (zone === "appmenu") { if (dy) { amI = Math.max(0, Math.min(amItems.length - 1, amI + dy)); renderAppMenu(); } return; }
@@ -2989,6 +2994,7 @@
 
   // Start on the people switch, so the first press picks who is watching.
   function startFocus() {
+    if (zone === "welcome") return;   // the lists arriving under the welcome never take the remote from it
     s = 0; g = 0;
     if (ambientOpen && AMBIENT_MUSIC && npVisible()) zone = "ambient";   // the music screen is up: the remote stays on it
     else if (peopleOn()) toPeople();
@@ -3049,6 +3055,7 @@
       return;
     }
     if (zone === "settings") { setBack(); return; }
+    if (zone === "welcome") { if (window.HalalWelcome) window.HalalWelcome.back(); return; }
     if (zone === "smart") { closeSmart(); paintFocus(); return; }
     if (zone === "gear") { closeGear(); paintFocus(); return; }
     if (zone === "appmenu") { closeAppMenu(); paintFocus(); return; }
@@ -3078,7 +3085,7 @@
   function hold() {
     touched = true;
     if (zone === "settings") return setHold();
-    if (zone === "gear" || zone === "smart" || zone === "updask" || zone === "inputs" || zone === "shelfmenu") return false;
+    if (zone === "welcome" || zone === "gear" || zone === "smart" || zone === "updask" || zone === "inputs" || zone === "shelfmenu") return false;
     if (lift) { dropLift(); return true; }
     if (zone === "pmenu") {
       if (plift) dropPeople();
@@ -3093,6 +3100,7 @@
   function activate() {
     touched = true;
     if (zone === "settings") { setActivate(); return; }
+    if (zone === "welcome") { if (window.HalalWelcome) window.HalalWelcome.ok(); return; }
     if (zone === "smart") { window.smartHome.ok(); return; }
     if (zone === "gear") { if (gi === 0) openSettings(); else openTvSettings(); return; }
     if (zone === "appmenu") { doAppMenu(); return; }
@@ -3337,8 +3345,18 @@
   // ---- Halal TV: prayer times (prayer.js) ----
   function prayerRows() {
     if (!window.HalalPrayer) return [info("pr-none", "—")];
-    return window.HalalPrayer.rows({ ST: ST, save: saveSettings, info: info, head: head, place: WXCFG,
+    var rows = window.HalalPrayer.rows({ ST: ST, save: saveSettings, info: info, head: head, place: WXCFG,
       refresh: function () { renderPrayer(true); } });
+    // the line over YouTube or a film (on-tv PrayerNotify.kt) needs one right only the person can give
+    var app = TV || window.MOCK_TVOS;
+    if (app && app.openAccess && window.HalalPrayer.settings(ST).notify) {
+      var may = false;
+      try { may = !!JSON.parse(app.home()).overlay; } catch (e) {}
+      var at = indexOfKey(rows, "pr-before");
+      rows.splice(at + 1, 0, may ? info("pr-over", t("over_apps"), t("over_ok")) :
+        { kind: "action", key: "pr-over", label: t("over_apps"), sub: t("over_apps_sub"), value: t("over_ask"), act: function () { openWelcome("notes"); } });
+    }
+    return rows;
   }
   var prayerShown = "", prayerSent = "", prayerSentHour = -1;
   function renderPrayer(force) {
@@ -3489,10 +3507,14 @@
       return out.slice(0, 10).map(function (r) {
         // two decimals is about a kilometre: the town, never the house
         return { name: r.name, area: placeArea(r, home),
-          lat: Math.round(r.latitude * 100) / 100, lon: Math.round(r.longitude * 100) / 100, timezone: r.timezone || "auto" };
+          lat: Math.round(r.latitude * 100) / 100, lon: Math.round(r.longitude * 100) / 100, timezone: r.timezone || "auto",
+          country: r.country_code || "", region: regionOf(r.country_code, r.admin1) };
       });
     });
   }
+  // The country decides the prayer method and Asr until the household chooses (prayer.js, BY_COUNTRY).
+  // Tatarstan's board keeps a timetable of its own.
+  function regionOf(cc, name) { return cc === "RU" && /tatarstan|татарстан|تتارستان|تتارية/i.test(name || "") ? "TA" : ""; }
   // What tells places with the same name apart: the municipality it belongs to (Italy: the comune),
   // then the province or county, then the region or state, and the country unless it is the
   // language's own. Each one only once, and not when it is the place's own name.
@@ -3534,6 +3556,8 @@
   }
   function choosePlace(p) {
     ST.place = { name: p.name, lat: p.lat, lon: p.lon, timezone: p.timezone };
+    if (p.country) ST.place.country = p.country;
+    if (p.region) ST.place.region = p.region;
     WXCFG = { lat: p.lat, lon: p.lon, place: p.name, timezone: p.timezone };
     saveSettings();
     SET.msg = t("loc_set", { place: p.name });
@@ -4060,8 +4084,12 @@
     try { ver = TV && TV.version ? TV.version() : ""; } catch (e) {}
     var run = ALONE ? "run_alone" : OFFLINE ? "run_off" : data.bridge === false ? "run_quiet" : "run_bridge";
     var hs = homeState(), homeRows = [];
-    if (hs === "ask") homeRows.push({ kind: "action", key: "make-home", label: t("home_row"), sub: t("home_row_sub"), act: requestHome });
+    var own = !!(TV && TV.facts) || !!window.MOCK_TVOS;   // the Halal TV app is behind the page
+    if (own) homeRows.push({ kind: "nav", key: "phone", label: t("phone_row"), sub: t("phone_row_sub"), act: function () { openWelcome("phone"); } });
+    if (hs === "ask") homeRows.push({ kind: "action", key: "make-home", label: t("home_row"), sub: t("home_row_sub"), act: own ? function () { openWelcome("home"); } : requestHome });
     else if (hs === "google_tv") homeRows.push(info("make-home", t("home_row"), "", t("home_google_tv")));
+    else if (own) homeRows.push({ kind: "action", key: "leave-home", label: t("home_leave"), sub: t("home_leave_sub"), confirmText: t("confirm_reset"), act: function () { try { TV.leaveHome(); } catch (e) {} } });
+    if (own) homeRows.push({ kind: "action", key: "welcome", label: t("again"), sub: t("again_sub"), act: function () { keep("tvhome.welcome", { step: "lang" }); openWelcome(); } });
     return homeRows.concat([
       info("ver", t("about_version"), ver || t("about_web")),
       info("code", t("about_code"), REPO_URL),
@@ -4223,6 +4251,54 @@
     renderAsk();
   }
 
+  // ---- Halal TV: the welcome (welcome.js), the first time the TV app opens ----
+  // Its files load only then. An older setup counts as welcomed already; one cut short (the box switched
+  // off, Android took the memory while the TV's settings were open) goes on at the same step. The app
+  // behind the page has to be new enough to answer (TVOS.facts), so a browser or a bridge never sees it.
+  function welcomeWanted() {
+    if (/[?&]welcome=/.test(Q)) return !(kept("tvhome.welcome") || {}).done;
+    if (!TV || !TV.facts || kidsOn() || HOME.welcome === false) return false;
+    var was = kept("tvhome.welcome");
+    if (was) return !was.done;
+    if (kept(ST_KEY)) { keep("tvhome.welcome", { done: 1 }); return false; }
+    return true;
+  }
+  function loadScript(src, then) {
+    var sc = document.createElement("script");
+    sc.src = src; sc.onload = then; sc.onerror = then;
+    document.head.appendChild(sc);
+  }
+  function openWelcome(only) {
+    if (zone === "settings") closeSettingsQuietly();
+    clearFocus();
+    zone = "welcome";
+    document.documentElement.classList.add("welcoming");
+    var go = function () {
+      if (!window.HalalWelcome) { zone = "grid"; document.documentElement.classList.remove("welcoming"); startFocus(); paintFocus(); return; }
+      window.HalalWelcome.open({ tv: TV || window.MOCK_TVOS || null, upd: upd(), ST: ST, only: only || "", t: t, keep: keep, kept: kept, save: saveSettings,
+        setLang: function (id) { ST.lang = id; window.I18N.set(id); saveSettings(); staticText(); CLOCK24 = clock24(); },
+        choosePlace: choosePlace, geocode: geocode, regionOf: regionOf, clock24: clock24, streaming: streamingHere, hideStreaming: hideStreaming,
+        place: function () { return { name: WXCFG.place, lat: WXCFG.lat, lon: WXCFG.lon, timezone: WXCFG.timezone, country: (ST.place || {}).country, region: (ST.place || {}).region }; },
+        // the words, the clock, the hidden apps and the place all changed: start the page again, as closing Home settings does
+        closed: function () { zone = "grid"; if (only) { startFocus(); paintFocus(); refresh(); } else restart(); } });
+    };
+    if (window.HalalWelcome) { go(); return; }
+    var css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "welcome.css";
+    document.head.appendChild(css);
+    loadScript("cities.js", function () { loadScript("welcome-words.js", function () { loadScript("welcome.js", go); }); });
+  }
+  function closeSettingsQuietly() {   // leaves the settings screen without starting the page again
+    if (SET.typing) stopTyping();
+    $("settings").classList.remove("on");
+    document.documentElement.classList.remove("setting");
+    if (window.AmbientWeather) window.AmbientWeather.resume();
+  }
+  function homeStep(s) {
+    if (window.HalalWelcome && window.HalalWelcome.homeStep(s)) return;
+    if (s === "done") status(t("home_now"));
+  }
+
   function homeAnswered(held) {
     if (zone === "settings") renderSettings();
     status(t(held ? "home_now" : "home_not_yet"));
@@ -4268,7 +4344,7 @@
   // ---- typing a place, a name or a photo address ----
   // One text box above the rows. OK on a typing row focuses it, so the TV's keyboard comes up; OK
   // (Enter) is done, Back cancels, up and down leave it. The phone remote's Type also lands here.
-  function isTyping() { return !!SET.typing; }
+  function isTyping() { return !!SET.typing || (zone === "welcome" && !!window.HalalWelcome && window.HalalWelcome.typing()); }
   function startTyping(spec) {
     SET.typing = spec;
     var inp = $("set-input");
@@ -4280,6 +4356,7 @@
     $("set-type").classList.add("on");
     renderSettings();
     try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
+    try { if (TV && TV.showKeyboard) TV.showKeyboard(); } catch (e) {}   // the Halal TV app opens the keyboard at once
   }
   function stopTyping() {
     SET.typing = null;
@@ -4472,7 +4549,7 @@
 
   // Focus is never lost: after any key, if nothing shows focus, the first dock app gets it.
   function ensureFocus() {
-    if (document.querySelector(".focus")) return;
+    if (zone === "welcome" || document.querySelector(".focus")) return;
     zone = "grid"; g = 0;
     paintFocus();
   }
@@ -4549,6 +4626,7 @@
   function settingsKey() {
     if (kidsOn()) { window.KidsMode.askPin(); return; }
     if (idlePhotoInput(null)) return;
+    if (zone === "welcome") return;
     if (zone === "gear" || zone === "settings" || zone === "smart" || zone === "appmenu" || zone === "shelfmenu" || zone === "updask" || zone === "inputs") { goHome(); return; }
     openGear();
   }
@@ -4731,6 +4809,7 @@
     }
     if (kidsOn()) { okReset(); if (window.KidsMode.key(e)) e.preventDefault(); return; }
     if (idlePhotoInput(e)) return;
+    if (zone === "welcome" && window.HalalWelcome.key(e)) return;   // typing a city there
     if (typingKey(e)) return;   // typing a place or a name: the keys belong to the text box
     if (isOk(e)) {
       e.preventDefault();
@@ -4927,14 +5006,16 @@
   // the native side calls these
   // Home on the remote also re-reads the lists, so an order arranged on the phone shows straight away
   window.tv = { back: function () { if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
-    home: function () { forgetFocus(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
+    home: function () { forgetFocus(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "welcome") return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
     screenOff: function () { toggleScreenOff(true); },
     wakeScreen: function () { toggleScreenOff(false); },
     isScreenOff: function () { return screenOffActive; },
     noDream: function () { note(t("no_dream")); },
     // the remote's Settings/gear key, caught by the launcher natively (MainActivity.dispatchKeyEvent)
     settingsKey: function () { blip(0, 0); settingsKey(); },
-    resume: function () { toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); sceneVideos(true); refreshMusic(); refreshCards(); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); },
+    resume: function () { toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); sceneVideos(true); refreshMusic(); refreshCards(); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); if (window.HalalWelcome) window.HalalWelcome.resume(); },
+    // Halal TV: how making this the home screen went (HomeActivity.beginHome): press, done, help, declined
+    homeStep: function (s) { homeStep(s); },
     // an app is in front: the video background stops until the home is back
     pause: function () { saveFocusNow(); pauseVideo(); },
     // the launcher's file picker has copied the chosen photos into its own storage (Home settings)
@@ -5013,6 +5094,7 @@
     if (cached || TV) { render(); mark("home-painted-from-cache"); }
     if (NIGHT) $("np-slot").appendChild($("np"));   // Now playing: the first card of the row
     renderQuick();
+    if (welcomeWanted()) openWelcome();
     if (!OFFLINE) refreshQuick();
     refreshMusic();
     setInterval(refreshMusic, 5000);

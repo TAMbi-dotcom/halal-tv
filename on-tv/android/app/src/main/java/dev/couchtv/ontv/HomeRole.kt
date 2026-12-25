@@ -9,24 +9,30 @@ import android.os.Build
 import android.provider.Settings
 
 /**
- * Making couch-tv the home screen with no computer (issue #98), the same request as the launcher's.
- * Here the home is an alias that is off until "Use as home screen" turns it on, so it is on before asking. On a plain Android TV 10 or newer
- * Android has its own "default home app" request: it shows the system's own chooser and the person
- * picks couch-tv with the remote. Older Androids get the Home settings screen if there is one, else
- * Android's "Select a home app" chooser. On Google TV the TV's own launcher can still win the Home
- * key, so there the home page explains the Home button watch (set up by apply.sh) instead of
- * promising this. It never switches off or removes the TV's own launcher.
+ * Making Halal TV the home screen with no computer (couch-tv issue #98). The home is an alias that is off
+ * until the welcome (or Home settings, About) turns it on, so installing never takes the Home button. On
+ * Android TV 10 or newer Android has its own "default home app" request; older ones ask at the next Home
+ * press. On a TV whose own launcher keeps the Home button, FireHome's watch brings this home back. It never
+ * switches off or removes the TV's own launcher.
  */
 object HomeRole {
     const val REQUEST = 42
     private const val GOOGLE_TV_LAUNCHER = "com.google.android.apps.tv.launcherx"
 
     /** Google TV (the Google TV launcher is installed). Plain Android TV and the makers' own homes are not. */
-    fun googleTv(c: Context): Boolean = try {
-        c.packageManager.getPackageInfo(GOOGLE_TV_LAUNCHER, 0); true
+    fun googleTv(c: Context): Boolean = installed(c, GOOGLE_TV_LAUNCHER)
+
+    private fun installed(c: Context, pkg: String): Boolean = try {
+        c.packageManager.getPackageInfo(pkg, 0); true
     } catch (e: Exception) { false }
 
-    /** Whether couch-tv is the home the Home key opens right now. */
+    /** Whether Android lists this app's home alias as a home now (it takes a moment after the alias is switched on). */
+    fun aliasListed(c: Context): Boolean = try {
+        c.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .any { it.activityInfo?.packageName == c.packageName }
+    } catch (e: Exception) { false }
+
+    /** Whether Android says this app is the default home right now. */
     fun held(c: Context): Boolean {
         if (Build.VERSION.SDK_INT >= 29) {
             val rm = c.getSystemService(RoleManager::class.java)
@@ -37,24 +43,29 @@ object HomeRole {
         return ri?.activityInfo?.packageName == c.packageName
     }
 
-    /** Opens Android's own chooser. Returns false when this TV offers none. */
-    fun request(a: Activity, code: Int = REQUEST): Boolean = try {
-        if (Build.VERSION.SDK_INT >= 29) {
-            val rm = a.getSystemService(RoleManager::class.java)
-            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                a.startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), code)
-                true
-            } else fallback(a)
-        } else fallback(a)
-    } catch (e: Exception) { fallback(a) }
+    fun way(c: Context): HomeAsk.Way = HomeAsk.way(Build.VERSION.SDK_INT, Build.VERSION.SDK_INT >= 29 && runCatching {
+        c.getSystemService(RoleManager::class.java)?.isRoleAvailable(RoleManager.ROLE_HOME) == true }.getOrDefault(false))
 
-    private fun fallback(a: Activity): Boolean = try {
-        val settings = Intent(Settings.ACTION_HOME_SETTINGS)
-        if (settings.resolveActivity(a.packageManager) != null) { a.startActivity(settings); true }
-        else {
-            // No Home settings screen: a Home intent with no default set makes Android ask "Select a home app".
-            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            a.startActivity(Intent.createChooser(home, null)); true
-        }
-    } catch (e: Exception) { false }
+    /** Opens Android's own request; the answer comes back in onActivityResult. False when there is nothing to open. */
+    fun request(a: Activity, code: Int = REQUEST): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return false
+        return try {
+            val rm = a.getSystemService(RoleManager::class.java) ?: return false
+            if (!rm.isRoleAvailable(RoleManager.ROLE_HOME)) return false
+            a.startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), code)
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /** The TV's own screens for the things only the person can switch on. The first one this TV has. */
+    fun accessIntent(c: Context, which: String): Intent? {
+        val me = android.net.Uri.parse("package:${c.packageName}")
+        val tries = when (which) {
+            "usage" -> listOf(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, me), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            "overlay" -> listOf(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me), Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            "home" -> listOf(Intent(Settings.ACTION_HOME_SETTINGS))
+            else -> emptyList()
+        } + Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me) + Intent(Settings.ACTION_SETTINGS)
+        return tries.firstOrNull { i -> c.packageManager.resolveActivity(i, 0)?.activityInfo?.exported == true }
+    }
 }

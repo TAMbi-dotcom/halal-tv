@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_title">Fernbedienung auf dem Handy</string>
+    <string name="phone_step1">1. Verbinde das Handy mit demselben WLAN wie den Fernseher.</string>
+    <string name="phone_step2">2. Richte die Handykamera auf den Code. Die Fernbedienung öffnet sich im Browser, ganz ohne App.</string>
+    <string name="phone_or">Oder öffne %1$s auf dem Handy und gib den Code ein</string>
+    <string name="no_network">Der Fernseher ist noch mit keinem Netz verbunden.</string>
+    <string name="btn_home">Halal TV öffnen</string>
+    <string name="btn_new_code">Neuer Code</string>
+    <string name="btn_forget">Alle Handys vergessen</string>
+    <string name="phones_paired">Verbundene Handys: %1$d</string>
+    <string name="service_title">Service</string>
+    <string name="service_text">USB-Debugging gibt der Handy-Fernbedienung Pfeiltasten und Texteingabe und lässt Halal TV überflüssige Apps des Herstellers abschalten. Halal TV läuft auch ohne.</string>
+    <string name="adb_on">USB-Debugging: verbunden.</string>
+    <string name="adb_waiting">Der Fernseher fragt „USB-Debugging zulassen?“. Hake Immer zulassen an und drücke Zulassen.</string>
+    <string name="adb_off">USB-Debugging: nicht verbunden.</string>
+    <string name="adb_pairing">Dieser Fernseher nutzt Debugging über WLAN. Kopple es vom Handy aus: %1$s</string>
+    <string name="btn_adb">Verbinden</string>
+    <string name="btn_dev">Entwickleroptionen</string>
+    <string name="btn_leave">Home-Taste dem Fernseher zurückgeben</string>
+    <string name="leave_done">Die Home-Taste öffnet wieder den eigenen Startbildschirm des Fernsehers.</string>
+    <string name="notif_channel">Handy-Fernbedienung</string>
+    <string name="notif_text">Die Handy-Fernbedienung ist an</string>
+    <string name="toast_code">Handy-Code: %1$s</string>
+    <string name="watch_desc">Holt Halal TV zurück, wenn die Home-Taste den eigenen Startbildschirm des Fernsehers öffnet. Sieht nur, welcher Bildschirm erschienen ist, und liest sonst nichts.</string>
+</resources>

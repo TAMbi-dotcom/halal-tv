@@ -10,8 +10,12 @@ android {
         applicationId = "org.halaltv.tv"   // Halal TV's own id (the code keeps couch-tv's namespace)
         minSdk = 23          // Android 6.0. Wireless debugging pairing needs Android 11+ on the TV.
         targetSdk = 34
-        versionCode = 13          // Halal TV 0.1.0 (couch-tv 0.12 underneath, which was 12)
-        versionName = "0.1.0"
+        versionCode = 20          // Halal TV 0.2.0 (0.1.0 was 13)
+        versionName = "0.2.0"
+        // Whose GitHub releases Home settings, Updates offers: -PupdateRepo=owner/name for a fork with
+        // releases of its own, -PupdateRepo= (empty) for none. Update.kt checks the format.
+        val updateRepo = (project.findProperty("updateRepo") as String? ?: "TAMbi-dotcom/halal-tv").trim()
+        buildConfigField("String", "UPDATE_REPO", "\"" + updateRepo.filter { it.isLetterOrDigit() || it in "/._-" } + "\"")
     }
     buildFeatures { buildConfig = true }
     // Test builds: when COUCHTV_KEYSTORE names a keystore (a debug-style key, alias androiddebugkey,
@@ -32,13 +36,25 @@ android {
             // Signed with the local debug key so it installs without a keystore. Use your own key to publish.
             signingConfig = signingConfigs.findByName("fixed") ?: signingConfigs.getByName("debug")
         }
+        // assembleWatch: the release plus the Home button watch as an accessibility service (src/watch), for a
+        // computer to install. The plain release has none, so Google Play Protect lets people install it.
+        create("watch") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    packaging { resources { excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/*.kotlin_module") } }
+    packaging {
+        // BouncyCastle's post-quantum tables (1.2 MB) are never used: it only makes the ADB certificate
+        resources { excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/*.kotlin_module", "org/bouncycastle/pqc/**", "org/bouncycastle/x509/**") }
+        // One file for every TV: the native libraries go in compressed (Android unpacks only this TV's own set),
+        // and there is no 64 bit Intel TV
+        jniLibs { useLegacyPackaging = true; excludes += setOf("**/x86_64/**") }
+    }
 }
 
 dependencies {
@@ -67,7 +83,10 @@ val copyWeb by tasks.registering(Copy::class) {
     description = "Copies the phone remote, the TV home page and the on-TV web files into assets."
     into(layout.projectDirectory.dir("src/main/assets/www"))
     from(remoteDist) { into("remote") }
-    from(tvHomeWeb) { into("tv"); exclude("mock.js") }
+    // Halal TV shows its own scenes (backgrounds/halal). Left out, 20 MB: the 4K copies (home.hi_res is off
+    // here, Store.publicConfig) and couch-tv's five night scenes, which take no turns. The Classic look's
+    // photos stay.
+    from(tvHomeWeb) { into("tv"); exclude("mock.js", "backgrounds/*@2x.*", "backgrounds/scene-*", "backgrounds/CREDITS-*") }
     from(file("../../web")) { into("ontv") }
     from(file("../../clean")) { into("clean") }   // Halal TV: box cleaning lists (scripts/gen-clean-index.py)
     doFirst {

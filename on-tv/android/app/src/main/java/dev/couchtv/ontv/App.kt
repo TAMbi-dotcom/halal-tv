@@ -51,6 +51,8 @@ class App : Application() {
         val inForeground get() = resumed > 0
 
         fun startService(c: Context) {
+            // On a phone this app only puts itself on the TV (PhoneActivity): nothing of the TV's runs there.
+            if (!Device.isTv(c)) return
             runCatching {
                 val i = Intent(c, BridgeService::class.java)
                 // Android 7 (Fire OS 6) has no startForegroundService; the plain start is allowed there
@@ -67,13 +69,14 @@ class App : Application() {
                     c.startActivity(Intent(c, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("pin", true))
                 } catch (e: Exception) { }
                 // If Android blocks the screen from opening (app in the background), a toast still shows.
-                if (!inForeground) Auth.currentPin()?.let { Toast.makeText(c, "Halal TV phone code: ${it.take(3)} ${it.drop(3)}", Toast.LENGTH_LONG).show() }
+                if (!inForeground) Auth.currentPin()?.let { Toast.makeText(c, Words.get(c, R.string.toast_code, "${it.take(3)} ${it.drop(3)}"), Toast.LENGTH_LONG).show() }
             }
         }
 
-        fun openHome() {
+        fun openHome(fromWatch: Boolean = false) {
             val c = instance
-            main.post { runCatching { c.startActivity(Intent(c, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            main.post { runCatching { c.startActivity(Intent(c, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(HomeActivity.FROM_WATCH, fromWatch)) } }
         }
 
         fun setSleep(ends: Long?) {
@@ -130,12 +133,12 @@ class BridgeService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         // Notification channels start at Android 8; Android 7 (Fire OS 6) builds the notification without one
         val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            nm.createNotificationChannel(NotificationChannel("bridge", "Halal TV remote", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel("bridge", Words.get(this, R.string.notif_channel), NotificationManager.IMPORTANCE_LOW))
             Notification.Builder(this, "bridge")
         } else {
             @Suppress("DEPRECATION") Notification.Builder(this)
         }
-        val n = b.setContentTitle("Halal TV").setContentText("Phone remote is on")
+        val n = b.setContentTitle("Halal TV").setContentText(Words.get(this, R.string.notif_text))
             .setSmallIcon(R.drawable.icon).setOngoing(true).build()
         // The typed startForeground and FOREGROUND_SERVICE_TYPE_SPECIAL_USE only exist on Android 14.
         // Older TVs (Android 9 to 13) crash on them, so they get the plain call.
@@ -203,6 +206,7 @@ class BridgeService : Service() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        if (!Device.isTv(c)) return
         App.startService(c)
         // Xiaomi with "Halal TV in PatchWall's place": after a restart too (the screen-on receiver is not running yet then).
         if (i.action == Intent.ACTION_BOOT_COMPLETED) FireHome.onScreenOn()

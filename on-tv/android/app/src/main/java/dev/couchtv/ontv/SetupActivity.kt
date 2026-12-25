@@ -2,8 +2,10 @@ package dev.couchtv.ontv
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -11,134 +13,138 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * The setup screen on the TV (the "Halal TV" tile). Shows the address to open on a phone, the
- * pairing code, and the state of ADB. Everything with typing (wireless debugging code, API key,
- * names) is done on the phone at /setup, because typing with a TV remote is miserable.
+ * The phone's screen on the TV: a QR code that opens the phone remote and pairs the phone in one go, with
+ * the address and the code beside it for typing. It comes up when a phone asks for a code (App.showPin),
+ * from Home settings, and on a long press of Menu. Below it, Service: the TV's own USB debugging, which is
+ * optional, and giving the Home button back to the TV. Setting up itself is the home's welcome
+ * (tv-home/web/welcome.js). Everything here is native, so it also works when the TV's WebView does not.
  */
 class SetupActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
+    private lateinit var w: android.content.Context
+    private lateinit var qr: ImageView
     private lateinit var address: TextView
     private lateinit var code: TextView
+    private lateinit var phones: TextView
     private lateinit var adb: TextView
-    private lateinit var homeBtn: Button
-    private lateinit var homeNote: TextView
-    private lateinit var openHome: Button
-    private lateinit var connect: Button
+    private lateinit var leave: Button
+    private var shownLink = ""
+    private var note: String? = null   // said instead of the debugging line, once
     private val tick = object : Runnable { override fun run() { refresh(); main.postDelayed(this, 1500) } }
     private val pinListener: (String?) -> Unit = { main.post { refresh() } }
+
+    private fun px(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun text(t: String, size: Float, colour: Int = CREAM, bold: Boolean = false) = TextView(this).apply {
+        text = t; textSize = size; setTextColor(colour); if (bold) typeface = Typeface.DEFAULT_BOLD
+        setPadding(0, px(4), 0, px(4)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+    }
+
+    private fun button(t: String, on: () -> Unit) = Button(this).apply {
+        text = t; isAllCaps = false; textSize = 16f; setTextColor(CREAM); stateListAnimator = null
+        setPadding(px(20), px(10), px(20), px(10))
+        val face = GradientDrawable().apply { setColor(FLAP); cornerRadius = px(24).toFloat() }
+        background = face
+        setOnFocusChangeListener { _, has -> face.setColor(if (has) CREAM else FLAP); setTextColor(if (has) GROUND else CREAM) }
+        setOnClickListener { on() }
+        layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = px(12); topMargin = px(8) }
+    }
+
+    private fun row(vararg v: View) = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; v.forEach { addView(it) } }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         App.startService(this)
-        val dp = resources.displayMetrics.density
-        fun px(v: Int) = (v * dp).toInt()
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(56), px(36), px(56), px(36)) }
-        fun text(t: String, size: Float, colour: Int = CREAM, bold: Boolean = false) = TextView(this).apply {
-            text = t; textSize = size; setTextColor(colour); if (bold) typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            setPadding(0, px(4), 0, px(4))
-        }
-        col.addView(text("Halal TV", 34f, CREAM, true))
-        col.addView(text("The phone remote runs on this TV. No computer needed.", 16f, CREAM_2))
-        address = text("", 22f, AMBER, true); col.addView(address)
-        code = text("", 44f, CREAM, true); col.addView(code)
-        adb = text("", 16f, CREAM_2); col.addView(adb)
+        w = Words.context(this)
+        window.decorView.layoutDirection = w.resources.configuration.layoutDirection
 
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, px(16), 0, 0) }
-        fun button(t: String, on: () -> Unit) = Button(this).apply {
-            text = t; isAllCaps = false; textSize = 15f; setTextColor(CREAM)
-            background = GradientDrawable().apply { setColor(FLAP); cornerRadius = px(6).toFloat() }
-            setOnFocusChangeListener { v, has -> (v.background as GradientDrawable).setStroke(if (has) px(3) else 0, AMBER) }
-            setOnClickListener { on() }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = px(12) }
+        qr = ImageView(this).apply {
+            setBackgroundColor(Color.WHITE); setPadding(px(12), px(12), px(12), px(12)); scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(px(210), px(210)).apply { marginEnd = px(36) }
         }
-        // The Couch TV tile opens this screen, so this is the way to the home page on a TV (Google TV) where Google's home keeps the Home button.
-        // It only shows when the Home button does not already open couch-tv (see homeOpensUs).
-        // HomeActivity is in this app, and it applies Kids mode itself, so this is no route around it.
-        openHome = button("Open the home") { startActivity(Intent(this, HomeActivity::class.java)) }
-        row.addView(openHome)
-        connect = button("Connect ADB") { adb.text = "Connecting. If the TV asks \"Allow debugging?\", tick Always allow and press OK."; Thread { Adb.ensure(interactive = true); main.post { refresh() } }.start() }
-        row.addView(connect)
-        row.addView(button("New phone code") { Auth.newPin(); refresh() })
-        row.addView(button("Developer options") { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } })
-        homeBtn = button("") {
-            val on = !App.homeEnabled(this)
-            App.setHomeEnabled(this, on); FireHome.poke()
-            // No computer: Android's own "default home app" request (plain Android TV 10+), else its Home chooser
-            if (on && !HomeRole.googleTv(this) && !HomeRole.held(this)) HomeRole.request(this)
-            refresh(); updateOpenHome()
+        address = text("", 17f, CREAM_2)
+        code = text("", 40f, GOLD, true)
+        phones = text("", 15f, CREAM_2)
+        val steps = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            addView(text(w.getString(R.string.phone_step1), 19f)); addView(text(w.getString(R.string.phone_step2), 19f))
+            addView(address); addView(code); addView(phones)
         }
-        row.addView(homeBtn)
-        // The Home key on some TVs opens the maker's own home and ignores the default home: this watch brings couch-tv back.
-        row.addView(button("Home button watch") { runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } })
-        row.addView(button("Forget phones") { Auth.forgetAll(); refresh() })
-        col.addView(row)
-        homeNote = text("", 14f, CREAM_2); col.addView(homeNote)
-        col.addView(text((if (android.os.Build.VERSION.SDK_INT >= 33) "This TV runs Android 13 or newer, so use wireless debugging pairing (Connect ADB may never get an answer). " else "") +
-            "Wireless debugging (Android 11 and newer, TV on Wi-Fi): Developer options > Wireless debugging > on, allow this network, then " +
-            "Pair device with pairing code, and type that code on your phone at the setup page while the code stays on screen. " +
-            "Careful: Revoke USB debugging authorizations sits right next to Wireless debugging; never press OK on it.", 14f, CREAM_2).apply { setPadding(0, px(18), 0, 0) })
-        col.addView(text("Turning the TV on is not possible from the TV itself: once it sleeps, this app sleeps too. Use the TV's own remote.", 14f, CREAM_2))
-        setContentView(ScrollView(this).apply { setBackgroundColor(GROUND); addView(col) })
-        updateOpenHome()
-        if (Auth.currentPin() == null) Auth.newPin()
+        val open = button(w.getString(R.string.btn_home)) { startActivity(Intent(this, HomeActivity::class.java)); finish() }
+        leave = button(w.getString(R.string.btn_leave)) {
+            FireHome.watchHomes = false; Store.putBool("home_works", false); App.setHomeEnabled(this, false)
+            note = w.getString(R.string.leave_done); open.requestFocus(); refresh()
+        }
+        adb = text("", 15f, CREAM_2)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(px(48), px(27), px(48), px(27))
+            addView(text(w.getString(R.string.phone_title), 32f, CREAM, true))
+            addView(row(qr, steps).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(10), 0, px(6)) })
+            addView(row(open, button(w.getString(R.string.btn_new_code)) { Auth.newPin(); refresh() },
+                button(w.getString(R.string.btn_forget)) { Auth.forgetAll(); refresh() }))
+            addView(text(w.getString(R.string.service_title), 20f, CREAM, true).apply { setPadding(0, px(22), 0, 0) })
+            addView(text(w.getString(R.string.service_text), 15f, CREAM_2))
+            addView(adb)
+            addView(row(button(w.getString(R.string.btn_adb)) {
+                note = null; adb.text = w.getString(R.string.adb_waiting)
+                Thread { Adb.ensure(interactive = true); main.post { refresh() } }.start()
+            }, button(w.getString(R.string.btn_dev)) { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) } }, leave))
+        }
+        setContentView(ScrollView(this).apply { setBackgroundColor(GROUND); addView(col, MATCH_PARENT, WRAP_CONTENT) })
+        open.requestFocus()
+        Auth.livePin()
+        refresh()
     }
 
-    override fun onResume() { super.onResume(); Auth.onPin(pinListener); main.post(tick); updateOpenHome() }
+    override fun onResume() { super.onResume(); Auth.onPin(pinListener); main.post(tick) }
     override fun onPause() { super.onPause(); Auth.offPin(pinListener); main.removeCallbacks(tick) }
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data); refresh()
-    }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); refresh() }
-
-    /** True when the TV's Home button already opens this app (the HomeAlias), so Open the home would be redundant. */
-    private fun homeOpensUs(): Boolean {
-        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val pkg = runCatching { packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }.getOrNull()
-        return pkg == packageName
-    }
-
-    /** Shows Open the home only when Home does not open couch-tv; GONE keeps the D pad order gap free. */
-    private fun updateOpenHome() {
-        val show = !homeOpensUs()
-        val hadFocus = openHome.hasFocus()
-        openHome.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) { if (currentFocus == null) openHome.requestFocus() }
-        else if (hadFocus || currentFocus == null) connect.requestFocus()
-    }
 
     private fun refresh() {
         val ip = App.lanAddress()
-        address.text = if (ip != null) "On your phone open  http://$ip:${Store.port}\nSetup page  http://$ip:${Store.port}/setup" else "Not on a network yet"
-        val p = Auth.currentPin()
-        code.text = if (p != null) "Phone code  ${p.take(3)} ${p.drop(3)}" else "Phone code: press New phone code"
-        code.visibility = View.VISIBLE
-        val s = Adb.status()
-        adb.text = "ADB: " + when {
-            Adb.connected -> "connected (${Adb.route}). Keys, typing and \"what's playing\" work."
-            s["state"] == "waiting_for_allow" || s["state"] == "connecting" -> "waiting. Accept \"Allow debugging?\" on the TV."
-            s["state"] == "needs_pairing" -> "not set up. Pair wireless debugging from the phone setup page."
-            else -> "off. Opening apps and volume still work; keys need ADB." + (Adb.lastError?.let { "\n($it)" } ?: "")
-        } + "   Phones paired: ${Auth.phoneCount()}"
-        homeBtn.text = if (App.homeEnabled(this)) "Stop being the home screen" else "Use as home screen"
-        homeNote.text = when {
-            !App.homeEnabled(this) -> "Use as home screen asks Android to make Halal TV your home. No computer needed on a plain Android TV."
-            HomeRole.held(this) -> "Halal TV is your home screen."
-            HomeRole.googleTv(this) -> "On Google TV, Google's home keeps the Home button. Open Halal TV from here with Open the home (it shows when Home does not open Halal TV), or use the TV home install (apply.sh) for the Home button."
-            else -> "If Android showed a list, choose Halal TV and press Always. If Home still opens the TV's own home, press Home button watch and switch on Halal TV home watch."
+        val base = ip?.let { "http://$it:${Store.port}" }
+        val pin = Auth.currentPin() ?: Auth.newPin()   // the last one ran out while this screen is up
+        address.text = if (base != null) w.getString(R.string.phone_or, base) else w.getString(R.string.no_network)
+        code.text = "${pin.take(3)} ${pin.drop(3)}"
+        val link = if (base != null) "$base/#pin=$pin" else ""
+        if (link != shownLink) {
+            shownLink = link
+            qr.visibility = if (link.isEmpty()) View.INVISIBLE else View.VISIBLE
+            if (link.isNotEmpty()) qr.setImageDrawable(qrDrawable(link))
+        }
+        phones.text = w.getString(R.string.phones_paired, Auth.phoneCount())
+        leave.visibility = if (App.homeEnabled(this)) View.VISIBLE else View.GONE
+        val s = Adb.status()["state"]
+        adb.text = note ?: when {
+            Adb.connected -> w.getString(R.string.adb_on)
+            s == "waiting_for_allow" || s == "connecting" -> w.getString(R.string.adb_waiting)
+            s == "needs_pairing" -> w.getString(R.string.adb_pairing, "${base ?: ""}/setup")
+            else -> w.getString(R.string.adb_off)
         }
     }
 
+    private fun qrDrawable(link: String): BitmapDrawable {
+        val m = Qr.matrix(link); val n = m.size
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        for (y in 0 until n) for (x in 0 until n) bmp.setPixel(x, y, if (m[y][x]) Color.BLACK else Color.WHITE)
+        return BitmapDrawable(resources, bmp).apply { isFilterBitmap = false; setAntiAlias(false) }   // sharp squares, not a blur
+    }
+
     companion object {
-        private val GROUND = Color.parseColor("#0D1E19")
-        private val FLAP = Color.parseColor("#131614")
-        private val CREAM = Color.parseColor("#F2EAD8")
-        private val CREAM_2 = Color.parseColor("#BDB6A7")
-        private val AMBER = Color.parseColor("#FFB52E")
+        private val GROUND = Color.parseColor("#0E1420")
+        private val FLAP = Color.parseColor("#1E2738")
+        private val CREAM = Color.parseColor("#F5F1E6")
+        private val CREAM_2 = Color.parseColor("#B9BDC9")
+        private val GOLD = Color.parseColor("#ECC980")
     }
 }

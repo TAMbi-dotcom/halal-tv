@@ -53,6 +53,7 @@ class HomeActivity : Activity() {
         shown = java.lang.ref.WeakReference(this)
         setContentView(w)
         hideBars()
+        noteHome(intent)
         load()
     }
 
@@ -104,6 +105,7 @@ class HomeActivity : Activity() {
             settings.mediaPlaybackRequiresUserGesture = false
             settings.textZoom = 100
             addJavascriptInterface(Native(), "TVOS")
+            addJavascriptInterface(Update.Page(this@HomeActivity, this, base), "TVUP")
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) { ready = true; view.requestFocus() }
                 override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
@@ -131,11 +133,76 @@ class HomeActivity : Activity() {
 
     private fun load() { web?.loadUrl("$base/tv/") }
 
-    override fun onResume() { super.onResume(); front = true; rebuildIfReleased(); hideBars(); if (ready) js("window.tv && tv.resume()") }
+    override fun onResume() {
+        super.onResume(); front = true; rebuildIfReleased(); hideBars()
+        if (ready) js("window.tv && tv.resume()")
+        homeCheck(false)
+        Update.resumed(this)
+    }
     // the video background stops while an app is in front
-    override fun onPause() { super.onPause(); front = false; js("window.tv && tv.pause && tv.pause()") }
+    override fun onPause() { super.onPause(); front = false; if (checking) wentAway = true; js("window.tv && tv.pause && tv.pause()") }
     @Volatile private var front = false
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); js("window.tv && tv.home()") }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); noteHome(i); js("window.tv && tv.home()") }
+
+    // ---------------------------------------------------------------- becoming the home (HomeAsk.kt, welcome.js)
+
+    /** When the home went on and Android is still to be asked; 0: nothing to ask. */
+    private var askSince = 0L
+    /** The welcome asked the person to press Home: the next Home press, or this screen coming back without one, is the answer. */
+    private var checking = false
+    private var wentAway = false
+
+    /** The Home button opened this app: a HOME intent through the alias, or the watch brought it back (App.openHome). */
+    private fun noteHome(i: Intent?) {
+        if (i == null || !(i.hasCategory(Intent.CATEGORY_HOME) || i.getBooleanExtra(FROM_WATCH, false))) return
+        Store.putBool("home_works", true)
+        homeCheck(true)
+    }
+
+    private fun homeCheck(pressed: Boolean) {
+        if (!checking) return
+        when (HomeAsk.check(pressed, wentAway && askSince == 0L)) {
+            HomeAsk.Check.DONE -> { checking = false; js("window.tv && tv.homeStep && tv.homeStep('done')") }
+            HomeAsk.Check.HELP -> { wentAway = false; js("window.tv && tv.homeStep && tv.homeStep('help')") }
+            HomeAsk.Check.WAIT -> {}
+        }
+    }
+
+    private fun beginHome() {
+        Store.putBool("home_works", false)
+        // the person already let this app watch for the TV's own home (or an installer did): use it from now on
+        if (FireHome.watchReady(this)) FireHome.watchHomes = true
+        if (!App.homeEnabled(this)) App.setHomeEnabled(this, true)
+        FireHome.poke()
+        checking = true; wentAway = false
+        // Google TV opens its own home whatever Android's default is: with the watch on there is nothing to ask Android
+        val watched = FireHome.watchHomes && HomeRole.googleTv(this)
+        if (!watched && HomeRole.way(this) == HomeAsk.Way.ROLE && !HomeRole.held(this)) { askSince = System.currentTimeMillis(); main.post(ask) }
+        else js("window.tv && tv.homeStep && tv.homeStep('press')")
+    }
+
+    private val ask = object : Runnable {
+        override fun run() {
+            if (askSince == 0L || isFinishing || isDestroyed) return
+            if (!HomeAsk.readyToAsk(HomeRole.aliasListed(this@HomeActivity), System.currentTimeMillis() - askSince, front && hasWindowFocus())) {
+                main.postDelayed(this, 250)
+                return
+            }
+            if (HomeRole.request(this@HomeActivity)) return   // Android's question is up: onActivityResult has the answer
+            askSince = 0L; wentAway = false
+            js("window.tv && tv.homeStep && tv.homeStep('press')")
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(req, res, data)
+        if (req != HomeRole.REQUEST) return
+        askSince = 0L; wentAway = false
+        val held = HomeRole.held(this)
+        if (!held) { checking = false; if (!FireHome.watchHomes) App.setHomeEnabled(this, false) }
+        js("window.tv && tv.homeStep && tv.homeStep('${if (held) "press" else "declined"}')")
+    }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP && ready) js("window.tv && tv.back()"); return true }
@@ -201,6 +268,60 @@ class HomeActivity : Activity() {
         /** A Keep watching card from Android's Watch Next rows (#122): the page opens it here, as the TV home app does. */
         @JavascriptInterface fun openWatchNext(id: String): Boolean = runCatching { WatchNext.open(id) }.getOrDefault(false)
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+
+        // ---- Halal TV: the welcome (tv-home/web/welcome.js) and Home settings, About ----
+        /** What this TV is, for sensible defaults: memory, Android version, time zone (Device.facts). */
+        @JavascriptInterface fun facts(): String = Device.facts(this@HomeActivity).toString()
+        /** "held": the Home button opens this home, as far as Android and this app know. "ask": it can be asked for. */
+        @JavascriptInterface fun homeState(): String =
+            if (App.homeEnabled(this@HomeActivity) && (Store.bool("home_works") || HomeRole.held(this@HomeActivity))) "held" else "ask"
+        /** on: switched on; works: the Home button has opened it; usage, overlay: the two rights the watch needs. */
+        @JavascriptInterface fun home(): String = JSONObject()
+            .put("on", App.homeEnabled(this@HomeActivity)).put("held", HomeRole.held(this@HomeActivity)).put("works", Store.bool("home_works"))
+            .put("usage", FireHome.usageAllowed).put("overlay", android.provider.Settings.canDrawOverlays(this@HomeActivity))
+            .put("overlay_needed", android.os.Build.VERSION.SDK_INT >= 29).put("watch", FireHome.watchHomes)
+            .put("way", HomeRole.way(this@HomeActivity).name.lowercase()).put("google_tv", HomeRole.googleTv(this@HomeActivity)).toString()
+        /** Switches the home on and asks Android; the answers come back as tv.homeStep(press, done, help, declined). */
+        @JavascriptInterface fun requestHome(): Boolean { main.post { beginHome() }; return true }
+        /** Back to the TV's own home. */
+        @JavascriptInterface fun leaveHome(): Boolean {
+            main.post { checking = false; askSince = 0L; FireHome.watchHomes = false; Store.putBool("home_works", false); App.setHomeEnabled(this@HomeActivity, false) }
+            return true
+        }
+        /** Opens the TV's keyboard for the text box the page has just put the cursor in (some WebViews wait for another OK). */
+        @JavascriptInterface fun showKeyboard(): Boolean {
+            main.postDelayed({
+                val v = web ?: return@postDelayed
+                v.requestFocus()
+                runCatching { getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(v, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
+            }, 150)
+            return true
+        }
+        /** The TV's own screen where the person switches one right on: "usage" or "overlay". */
+        @JavascriptInterface fun openAccess(which: String): Boolean {
+            val i = HomeRole.accessIntent(this@HomeActivity, which) ?: return false
+            main.post { runCatching { startActivity(i) } }
+            return true
+        }
+        /** The phone remote's address, a fresh code and both as a QR code (rows of 1 and 0). {} without a network. */
+        @JavascriptInterface fun phoneLink(): String {
+            val ip = App.lanAddress() ?: return "{}"
+            val url = "http://$ip:${Store.port}/"
+            val pin = Auth.livePin()
+            return JSONObject().put("url", url).put("pin", pin).put("phones", Auth.phoneCount())
+                .put("qr", JSONArray(Qr.rows("$url#pin=$pin"))).toString()
+        }
+        /** Android's own page about one app: its Uninstall button is there. */
+        @JavascriptInterface fun appInfo(pkg: String): Boolean {
+            if (!Store.PACKAGE.matches(pkg)) return false
+            val i = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
+            if (i.resolveActivity(packageManager) == null) return false
+            main.post { runCatching { startActivity(i) } }
+            return true
+        }
+        /** The phone's screen: the QR code, the code and Service (SetupActivity). */
+        @JavascriptInterface fun openPhone(): Boolean { main.post { runCatching { startActivity(Intent(this@HomeActivity, SetupActivity::class.java)) } }; return true }
+        @JavascriptInterface fun openSettingsScreen(which: String): Boolean = runCatching { Tv.openSettingsScreen(which) }.isSuccess
         @JavascriptInterface fun keep(key: String, value: String) { getSharedPreferences("page", MODE_PRIVATE).edit().putString(key, value).apply() }
         @JavascriptInterface fun kept(key: String): String? = getSharedPreferences("page", MODE_PRIVATE).getString(key, null)
         @JavascriptInterface fun setScreenOff(off: Boolean): Boolean {
@@ -323,8 +444,16 @@ class HomeActivity : Activity() {
 
         /** What onNewIntent does, for when the home came back without a new intent (FireHome.bringForward). */
         fun home() {
-            refresher.post { shown?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }?.js("window.tv && tv.home()") }
+            refresher.post {
+                shown?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }?.let {
+                    it.noteHome(Intent().putExtra(FROM_WATCH, true))
+                    it.js("window.tv && tv.home()")
+                }
+            }
         }
+
+        /** Extra on the intent that opens the home: the watch saw the TV's own home come forward (FireHome). */
+        const val FROM_WATCH = "from_watch"
 
         private val refresher = Handler(Looper.getMainLooper())
         private val refreshNow = Runnable {
@@ -332,7 +461,7 @@ class HomeActivity : Activity() {
             if (a != null && a.front && !a.isFinishing && !a.isDestroyed) a.js("window.tv && tv.resume()")
         }
 
-        private val GROUND = Color.parseColor("#0D1E19")
+        private val GROUND = Color.parseColor("#0E1420")
         private val FLAP = Color.parseColor("#131614")
     }
 }
