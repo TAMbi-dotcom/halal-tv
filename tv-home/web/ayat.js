@@ -25,7 +25,12 @@
     host.appendChild(layer);
   }
 
-  var QURAN = { en: "Quran", ru: "Коран", ar: "القرآن", tr: "Kur'an", fr: "Coran", es: "Corán", it: "Corano", de: "Koran" };
+  var QURAN = { en: "Quran", ru: "Коран", ar: "القرآن", tr: "Kur'an", fr: "Coran", es: "Corán", it: "Corano", de: "Koran", nl: "Koran", pl: "Koran", cs: "Korán", pt: "Alcorão", sr: "Kur'an" };
+  // Where it is in the Quran: the surah's Arabic name and, kept left to right (20:25-28, not 28-20:25), the numbers.
+  function place(el, l, before, num) {
+    el.dir = l === "ar" ? "rtl" : "ltr";
+    el.innerHTML = before + (l === "ar" ? "" : esc(QURAN[l] || QURAN.en) + " ") + '<bdi dir="ltr">' + esc(num) + "</bdi>";
+  }
   function showName(n) {
     var l = lang(), card = layer.querySelector(".ayat-card");
     card.classList.remove("in");
@@ -35,7 +40,7 @@
     var trEl = layer.querySelector(".ayat-tr");
     trEl.textContent = l === "ru" ? n[1] + " — " + n[3] : "";
     trEl.style.display = l === "ru" ? "" : "none";
-    layer.querySelector(".ayat-ref").textContent = (QURAN[l] || QURAN.en) + " " + n[4];
+    place(layer.querySelector(".ayat-ref"), l, l === "ar" ? esc(QURAN.ar) + " " : "", n[4]);
     var src = window.HALAL_NAMES_SRC || {};
     layer.querySelector(".ayat-by").textContent = l === "ru" ? (src.ru || "") : "";
     card.classList.add("in");
@@ -57,7 +62,7 @@
     var trEl = layer.querySelector(".ayat-tr");
     trEl.textContent = tr;
     trEl.style.display = tr ? "" : "none";
-    layer.querySelector(".ayat-ref").textContent = "سورة " + a.name + " · " + a.s + ":" + a.v;
+    place(layer.querySelector(".ayat-ref"), l, '<bdi lang="ar" dir="rtl">سورة ' + esc(a.name) + "</bdi> · ", a.s + ":" + String(a.v).replace("-", "–"));
     var by = window.HALAL_AYAT_BY || {};
     layer.querySelector(".ayat-by").textContent = l === "ar" ? "" : (by[l] || by.en || "");
     card.classList.add("in");

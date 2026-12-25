@@ -1815,17 +1815,11 @@ html:not(.kids-on) .kids { display: none; }
   text-align: right;
 }
 
-[dir="rtl"] .top {
-  flex-direction: row;
-}
-
-[dir="rtl"] .top-left {
-  align-items: flex-start;
-  text-align: right;
-}
-
-[dir="rtl"] .clock {
-  text-align: left;
+/* The top keeps its sides in Arabic: most scenes leave the left of the sky for the clock, so the prayer
+   card and the quick buttons stay on the right (move() in app.js knows). The words inside run right to left. */
+[dir="rtl"] .top { direction: ltr; text-align: left; }
+[dir="rtl"] .hero, [dir="rtl"] .prayer, [dir="rtl"] .quick-note, [dir="rtl"] .people-pop, [dir="rtl"] .sleep-menu, [dir="rtl"] .np {
+  direction: rtl; text-align: right;
 }
 
 [dir="rtl"] .shelf-head {
@@ -1899,27 +1893,6 @@ html:not(.kids-on) .kids { display: none; }
 [dir="rtl"] .srow .sstep {
   margin-left: 0;
   margin-right: 0.3125rem;
-}
-
-[dir="rtl"] .quick,
-[dir="rtl"] .qbtns {
-  justify-content: flex-start;
-}
-
-[dir="rtl"] .np {
-  margin: 0.5rem auto 0 0;
-  text-align: right;
-}
-
-[dir="rtl"] .people-pop {
-  left: auto;
-  right: 0;
-}
-
-[dir="rtl"] .sleep-menu {
-  right: auto;
-  left: 0;
-  text-align: right;
 }
 
 [dir="rtl"] .kpin-card,

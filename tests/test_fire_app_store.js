@@ -30,8 +30,12 @@ for (const storePkg of ['com.amazon.venezia', 'com.android.vending']) {
   const unknown = app('video.other', 'Other video');
   context.data = { apps: context.sortApps([store, unknown, video]), screens: [], order: null };
   context.expanded = false;
-  assert.deepStrictEqual(packages(context.arrangeItems().items), [video.package, unknown.package, storePkg],
+  // Halal TV: streaming services come after the other apps, the Quran right after YouTube
+  assert.deepStrictEqual(packages(context.arrangeItems().items), [unknown.package, video.package, storePkg],
     'store follows regular apps in the default order');
+  const quran = app('com.quran.labs.androidquran', 'Коран'), youtube = app('com.google.android.youtube.tv', 'YouTube');
+  assert.deepStrictEqual(packages(context.sortApps([video, unknown, quran, youtube])),
+    [youtube.package, quran.package, unknown.package, video.package], 'the default order of a new home');
   assert(!packages(context.dockList()).includes(storePkg), 'store defaults to More apps');
   context.expanded = true;
   const listed = context.dockList().filter(item => item.package === storePkg);
@@ -49,7 +53,7 @@ for (const storePkg of ['com.amazon.venezia', 'com.android.vending']) {
 
   context.startMove();
   context.moveLift(-1, 0);
-  assert.deepStrictEqual(packages(context.dockList()).slice(0, 3), [video.package, storePkg, unknown.package],
+  assert.deepStrictEqual(packages(context.dockList()).slice(0, 3), [unknown.package, storePkg, video.package],
     'store reorders among ordinary apps');
   context.dropLift();
   assert.equal(context.data.order.packages[1], storePkg, 'saved order includes store');

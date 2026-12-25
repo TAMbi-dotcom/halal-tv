@@ -203,7 +203,8 @@
     try { if (TV && TV.keep) TV.keep(PFX + key, j); } catch (e) {}
   }
 
-  // Default order: YouTube, then Netflix, then the rest the way a household reaches for them.
+  // Default order, until the household makes its own: YouTube, the Quran and prayer apps, everything else by
+  // name, and the paid streaming services after them (Halal TV; sortApps below).
   var APP_ORDER = [
     "local.sky", "com.google.android.youtube.tv", "com.amazon.firetv.youtube", "com.netflix.ninja", "au.net.abc.iview", "com.disney.disneyplus",
     "au.com.stan.and", "au.com.streamotion.ares.tv", "com.amazon.amazonvideo.livingroom",
@@ -211,6 +212,14 @@
     "com.swm.live", "au.com.tenplay", "au.com.kayosports.tv", "au.com.foxtel.atv", "com.wbd.stream",
     "com.spotify.tv.android", "com.google.android.youtube.tvmusic"
   ];
+  // Quran and prayer apps, by their name in the languages the home speaks.
+  var FAITH = /quran|qur.an|kur.?an|koran|коран|قرآن|القران|islam|ислам|إسلام|muslim|мусульм|مسلم|namaz|намаз|salah|salat|athan|azan|أذان|hadith|hadis|хадис|حديث/i;
+  // Halal TV: the paid streaming services the home offers to hide (streamAsk, Home settings, Apps).
+  var STREAMING = ["com.netflix.ninja", "com.amazon.amazonvideo.livingroom", "com.disney.disneyplus",
+    "com.apple.atve.androidtv.appletv", "com.wbd.stream", "com.hbo.hbonow", "com.cbs.ca", "com.cbs.app",
+    "com.hulu.livingroomplus", "com.peacocktv.peacockandroid", "com.mubi", "au.com.stan.and",
+    "au.com.streamotion.ares.tv", "com.paramount.android.pplus", "com.showtime.standalone",
+    "ru.kinopoisk.tv", "ru.ivi.client", "ru.more.play", "ru.okko.tv", "ru.rt.video.app.tv", "ru.start.androidmobile"];
   // The TV's own tools go last, in this order, just before the screens.
   var APP_LAST = ["com.mediatek.wwtv.tvcenter", "com.android.vending", "com.amazon.venezia", "com.android.tv.settings"];
   // Kept behind the "More apps" tile on every TV (apps most people rarely open).
@@ -962,9 +971,7 @@
     var near = function (r) { return r && r.width > 0 && r.bottom > b.top && r.top < b.bottom; };
     var q = $("quick").classList.contains("none") ? null : $("qbtns").getBoundingClientRect();
     var p = $("people").getBoundingClientRect();
-    var rtl = document.documentElement.dir === "rtl";
-    var leftBox = rtl ? q : p;
-    var rightBox = rtl ? p : q;
+    var leftBox = p, rightBox = q;   // the same sides in Arabic (app.css, "The top keeps its sides")
     var hitRight = near(rightBox) && b.right > rightBox.left - rem;
     var hitLeft = near(leftBox) && b.left < leftBox.right + rem;
     if (!hitRight && !hitLeft) return;
@@ -2862,7 +2869,8 @@
   function gridKey(it) { return it ? it.kind + ":" + (it.package || it.id || it.name) : ""; }
   function move(dx, dy) {
     touched = true;
-    if (document.documentElement.dir === "rtl") dx = -dx;
+    // right to left, but the top of the screen keeps its sides (app.css, "The top keeps its sides")
+    if (document.documentElement.dir === "rtl" && zone !== "people" && zone !== "quick" && (zone !== "np" || NIGHT)) dx = -dx;
     if (zone === "settings") { setMove(dx, dy); return; }
     if (zone === "welcome") { if (window.HalalWelcome) window.HalalWelcome.move(dx, dy); return; }
     if (zone === "smart") { window.smartHome.move(dx, dy); return; }
@@ -4229,12 +4237,7 @@
   }
   // ---- Halal TV: offered once, the paid streaming services can go off the home ----
   // Hidden, not removed: Home settings, Apps shows them again in one press. YouTube is not on the
-  // list. Asked once, after the other first-run questions, only when one of them is installed.
-  var STREAMING = ["com.netflix.ninja", "com.amazon.amazonvideo.livingroom", "com.disney.disneyplus",
-    "com.apple.atve.androidtv.appletv", "com.wbd.stream", "com.hbo.hbonow", "com.cbs.ca", "com.cbs.app",
-    "com.hulu.livingroomplus", "com.peacocktv.peacockandroid", "com.mubi", "au.com.stan.and",
-    "au.com.streamotion.ares.tv", "com.paramount.android.pplus", "com.showtime.standalone",
-    "ru.kinopoisk.tv", "ru.ivi.client", "ru.more.play", "ru.okko.tv", "ru.rt.video.app.tv", "ru.start.androidmobile"];
+  // list (STREAMING above). Asked once, after the other first-run questions, only when one of them is installed.
   function streamingHere() { return data.apps.filter(function (a) { return STREAMING.indexOf(a.package) >= 0; }); }
   function hideStreaming(on) {
     var here = streamingHere().map(function (a) { return a.package; });
@@ -4857,14 +4860,17 @@
     });
   }
   function sortApps(list) {
-    var rank = function (p) {
-      var i = APP_ORDER.indexOf(p);
-      if (i >= 0) return i;
-      i = APP_LAST.indexOf(p);
-      return i >= 0 ? 2000 + i : 1000;
+    var rank = function (a) {
+      var i = APP_LAST.indexOf(a.package);
+      if (i >= 0) return 2000 + i;
+      i = APP_ORDER.indexOf(a.package);
+      if (STREAMING.indexOf(a.package) >= 0) return 1500 + Math.max(0, i);
+      if (i >= 0 && i < 3) return i;   // YouTube
+      if (FAITH.test(a.name) || FAITH.test(a.package)) return 100;
+      return i >= 0 ? 200 + i : 1000;
     };
     return list.filter(function (a) { return HIDDEN.indexOf(a.package) < 0; })
-      .sort(function (a, b) { return rank(a.package) - rank(b.package) || a.name.localeCompare(b.name); });
+      .sort(function (a, b) { return rank(a) - rank(b) || a.name.localeCompare(b.name); });
   }
 
   function render() {

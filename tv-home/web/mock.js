@@ -37,7 +37,8 @@
 //                       animated, so no real faces) and two allowed apps. The parent PIN is 1234.
 //                       kids=empty: the same profile with nothing on the shelf yet
 //   apps=ru             Halal TV: a home in Antalya with the apps of a Russian speaking family, and the
-//                       streaming question already answered (apps=ru-new: not answered yet)
+//                       streaming question already answered (apps=ru-new: not answered yet;
+//                       apps=ru-clean: answered with yes, so those apps are off the home)
 //   cards=1             custom cards (home.custom_cards): three sample cards at the end of the row
 //   welcome=1           Halal TV's first run (welcome.js) with a pretend TV app: welcome=google is a Google TV,
 //                       whose Home button needs the two switches; tz=Europe/Moscow and country=RU: where the TV
@@ -62,7 +63,8 @@
     default_tv: "living-room", tvs: [{ id: "living-room", name: "Living room" }], home: {} };
   if (arg("apps")) {
     cfg.weather = { lat: 36.8969, lon: 30.7133, place: "Antalya", timezone: "Europe/Istanbul" };
-    if (arg("apps") === "ru") try { localStorage.setItem("mock:tvhome.stream.asked", "1"); } catch (e) {}
+    if (arg("apps") !== "ru-new") try { localStorage.setItem("mock:tvhome.stream.asked", "1"); } catch (e) {}
+    if (arg("apps") === "ru-clean") cfg.home.hide_packages = ["com.netflix.ninja", "com.amazon.amazonvideo.livingroom", "ru.start.androidmobile", "ru.kinopoisk.tv"];
   }
   var n = arg("people");
   if (n !== null) {
@@ -208,6 +210,12 @@
     ["com.netflix.ninja", "Netflix", "#ffffff"], ["com.amazon.amazonvideo.livingroom", "Prime Video", "#0f2a3d"],
     ["com.android.vending", "App Store", "#2a2a30"], ["com.android.tv.settings", "Settings", "#2a2a30"]
   ];
+  if (arg("apps") === "site") {   // the install page's pictures (scripts/site-shots.py): a plain home, named in its language
+    var say = { ru: ["Коран", "Фото", "Браузер", "Файлы"], ar: ["القرآن", "الصور", "المتصفح", "الملفات"], tr: ["Kur'an", "Fotoğraflar", "Tarayıcı", "Dosyalar"] }[arg("lang")] || ["Quran", "Photos", "Browser", "Files"];
+    apps = [["com.google.android.youtube.tv", "YouTube", "#f2f2f2"], ["com.quran.labs.androidquran", say[0], "#1d5b4f"], ["org.example.photos", say[1], "#22314a"],
+      ["org.example.browser", say[2], "#2a2a30"], ["org.example.files", say[3], "#2a2a30"], ["org.videolan.vlc", "VLC", "#e8730c"],
+      ["com.android.vending", "App Store", "#2a2a30"], ["com.android.tv.settings", "Settings", "#2a2a30"]];
+  }
   var fresh = ["com.plexapp.android", "Plex", "#1f1f1f"];
   if (arg("newapp")) {
     // this TV last listed its apps before Plex was installed

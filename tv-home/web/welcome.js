@@ -347,7 +347,7 @@
       if (dy < 0 && foc === 0 && find.on) { toBox(); return; }
       foc = Math.max(0, Math.min(opts.length - 1, foc + dy));
       paint();
-    } else if (dx && o && o.adjust) o.adjust(dx);
+    } else if (dx && o && o.adjust) o.adjust(document.documentElement.dir === "rtl" ? -dx : dx);   // app.js turned it round for Arabic; a value has no sides
   }
   function ok() { var o = opts[foc]; if (o && o.act) o.act(); }
   function back() {
