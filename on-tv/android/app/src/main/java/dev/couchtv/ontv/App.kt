@@ -30,6 +30,9 @@ class App : Application() {
         runCatching { Security.insertProviderAt(org.conscrypt.Conscrypt.newProvider(), 1) }
         Store.init(this); Adb.init(this); Tv.init(this)
         instance = this
+        // A TV updated from 0.1.0 with Halal TV as its home already: the service that watched its Home button there is not in
+        // this version (Google Play Protect blocks downloaded apps that have one), so the button is heard here from now on.
+        if (Device.isTv(this) && !Store.has("home_watch") && homeEnabled(this) && HomeRole.keepsHome(this)) Store.putBool("home_watch", true)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityResumed(a: Activity) { resumed++ }
             override fun onActivityPaused(a: Activity) { resumed-- }

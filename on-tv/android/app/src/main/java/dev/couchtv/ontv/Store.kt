@@ -22,6 +22,7 @@ object Store {
     fun str(key: String, def: String? = null): String? = prefs.getString(key, def)
     fun putStr(key: String, v: String?) = prefs.edit().apply { if (v == null) remove(key) else putString(key, v) }.apply()
     fun bool(key: String, def: Boolean = false) = prefs.getBoolean(key, def)
+    fun has(key: String) = prefs.contains(key)
     fun putBool(key: String, v: Boolean) = prefs.edit().putBoolean(key, v).apply()
     fun int(key: String, def: Int) = prefs.getInt(key, def)
     fun putInt(key: String, v: Int) = prefs.edit().putInt(key, v).apply()
