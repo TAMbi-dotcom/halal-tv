@@ -5,7 +5,7 @@ each of the page's languages. Needs Playwright, Pillow and Chrome (or its own Ch
     python3 scripts/site-shots.py            all of them
     python3 scripts/site-shots.py ru home    only the Russian ones whose name starts with home
 """
-import functools, http.server, io, json, os, pathlib, shutil, sys, threading
+import http.server, io, json, os, pathlib, shutil, subprocess, sys, tempfile, threading
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
@@ -24,13 +24,22 @@ SHOTS = [
     ("mosque", "scenes=courtyard", [], 0),
     ("ayat", "scenes=desert&smartidle_sec=1", [], 14000),
     ("setup", "scenes=desert&welcome=1", ["Enter", 500, "Enter", 700], 0),
+    ("apps", "scenes=oasis", ["ArrowRight"], 0),
 ]
+SHARE = """<!doctype html><html dir="%(dir)s" lang="%(lang)s"><style>
+@font-face{font-family:Inter;font-weight:100 900;src:url(/tv-home/web/fonts/inter-latin-wght-normal.woff2);unicode-range:U+0000-00FF,U+0131}
+@font-face{font-family:Inter;font-weight:100 900;src:url(/tv-home/web/fonts/inter-cyrillic-wght-normal.woff2);unicode-range:U+0400-045F}
+@font-face{font-family:Inter;font-weight:100 900;src:url(/tv-home/web/fonts/inter-latin-ext-wght-normal.woff2);unicode-range:U+0100-02BA}
+body{margin:0;width:1200px;height:630px;overflow:hidden;background:#07120f;color:#f4f1e8;font-family:Inter,system-ui;position:relative}
+h1{position:absolute;top:56px;inset-inline:64px;margin:0;font-size:58px;line-height:1.1;font-weight:740;letter-spacing:-.025em;text-align:center;text-wrap:balance}
+[dir=rtl] h1{letter-spacing:0}
+b{position:absolute;bottom:0;left:0}
+img{position:absolute;left:190px;top:228px;width:820px;border-radius:12px;box-shadow:0 0 0 7px #1b2622,0 0 0 8px #3b4a44,0 30px 80px #000}
+</style><h1>%(h1)s</h1><img src="/site/img/home-%(lang)s.webp"></html>"""
 
 
 def main():
     only = sys.argv[1:]
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
-    handler.log_message = lambda *a: None
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), type("Quiet", (http.server.SimpleHTTPRequestHandler,), {
         "__init__": lambda self, *a, **k: http.server.SimpleHTTPRequestHandler.__init__(self, *a, directory=str(ROOT), **k), "log_message": lambda *a: None}))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -57,7 +66,24 @@ def main():
                 im.save(OUT / f"{name}-{lang}.webp", quality=80, method=6)
                 print(name, lang, (OUT / f"{name}-{lang}.webp").stat().st_size // 1024, "KB")
                 cx.close()
+        # the picture a messenger shows beside a link
+        words = json.loads((ROOT / "site/words.json").read_text(encoding="utf-8"))
+        for lang in PLACES:
+            if only and (lang != only[0] or (len(only) > 1 and only[1] != "share")): continue
+            pg = b.new_page(viewport={"width": 1200, "height": 630})
+            pg.route("**/share.html", lambda r: r.fulfill(content_type="text/html; charset=utf-8", body=SHARE % {"lang": lang, "dir": words[lang]["dir"], "h1": words[lang]["h1"]}))
+            pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/share.html"); pg.wait_for_timeout(500)
+            Image.open(io.BytesIO(pg.screenshot())).convert("RGB").save(OUT / f"share-{lang}.jpg", quality=84, optimize=True)
+            pg.close()
         b.close()
+    # the phone screen, from its own test
+    if not only or only[1:] == ["phone"]:
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([sys.executable, str(ROOT / "tests/phone-page.py"), d], check=True)
+            for lang in PLACES:
+                for n, name in (("2-found", "found"), ("4-copying", "copying")):
+                    im = Image.open(pathlib.Path(d) / f"phone-{lang}-{n}.png").convert("RGB").crop((0, 0, 786, 1240)).resize((393, 620), Image.LANCZOS)
+                    im.save(OUT / f"phone-{name}-{lang}.webp", quality=82, method=6)
 
 
 main()

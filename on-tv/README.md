@@ -1,12 +1,27 @@
-# On-TV mode: the remote with no computer
+# Halal TV on the TV: the app, for people who want the details
+
+**For an ordinary install use [the install page](https://tambi-dotcom.github.io/halal-tv/en/).** This page
+is for developers and unusual setups. Halal TV is couch-tv's option C, the "on-TV mode" below, with a
+welcome of its own, one file for the TV and the phone, and updates from this repository's releases. The
+app's id is `org.halaltv.tv`; its code keeps couch-tv's package name, `dev.couchtv.ontv`.
+
+- **On a phone** (`PhoneActivity`): finds the TVs on the Wi-Fi and installs the same file on one, over the
+  TV's USB debugging or by handing the file to the TV's Downloader or browser at `<phone>:8080`.
+- **On a TV** (`HomeActivity`): the home. The first start is the welcome (`tv-home/web/welcome.js`).
+- **The Home button.** Android TV 10 and newer ask with their own screen, older ones at the next Home
+  press. Where the button opens the maker's own home by name (Google TV, some others), the app brings its
+  home back when it sees that one come forward (`FireHome.kt`): the person allows "Usage access" and
+  "Display over other apps" once. There is no accessibility service in the published file, because Google
+  Play Protect blocks downloaded apps that have one; `gradlew assembleWatch` builds a variant with it.
+
+## The remote with no computer
 
 Couch TV normally needs a computer on the network running the bridge. **On-TV mode puts the bridge
 inside an app on the TV.** The phone remote is served by the TV itself, and the TV controls itself
 through its own debugging port. Nothing else has to stay switched on.
 
-It is a separate app (`dev.couchtv.ontv`, shown as **Couch TV** in the TV's app list). It installs
-next to anything else, including the computer-bridge home screen, and it does not take over the
-home button unless you switch that on.
+It installs next to anything else, including the computer-bridge home screen, and it does not take over
+the home button unless you switch that on.
 
 ## What works, compared with the computer bridge
 
@@ -76,46 +91,42 @@ it can switch wireless debugging back on after a restart, the way Shizuku does).
 
 ## Install
 
-1. **Download `couch-tv-ontv.apk` from the GitHub Releases page** (easiest), or build it from the
+1. **Download `halal-tv.apk` from the GitHub Releases page** (easiest), or build it from the
    repo root with `sh scripts/build-apk.sh` (JDK 21, the Android SDK and Node 20+, no Gradle
    needed; docs/SETUP.md, "Building the app"). It builds the phone remote first if `remote/dist` is
    missing, then copies the remote and the TV home page into the app, and leaves it at
-   `dist/couch-tv-ontv.apk`.
+   `dist/halal-tv.apk`.
 2. Install from a computer once (developer options and debugging must be on). With network
    debugging on port 5555, the repo's own helper needs nothing else installed, and copies the app
    in small pieces (some TVs stall on a normal push):
    ```
-   .venv/bin/python on-tv/scripts/real-tv.py --ip <tv-ip> install couch-tv-ontv.apk   # from the repo root, after docs/SETUP.md step 2
+   .venv/bin/python on-tv/scripts/real-tv.py --ip <tv-ip> install halal-tv.apk   # from the repo root, after docs/SETUP.md step 2
    ```
    If the TV only has **Wireless debugging** (many Android 13 and newer Google TVs), use Google's
    platform-tools once instead:
    ```
    adb pair <tv-ip>:<pairing port> <6 digit code>    # from "Pair device with pairing code"
    adb connect <tv-ip>:<port shown under Wireless debugging>
-   adb install -r couch-tv-ontv.apk
+   adb install -r halal-tv.apk
    ```
    Or copy the APK to the TV with a file app and open it there.
-3. On the TV, open **Couch TV**. It shows the address and a phone code.
+3. On the TV, open **Halal TV** and follow the welcome.
 
 ## Pair a phone
 
-1. On the phone, open the address the TV shows, for example `http://192.0.2.10:5400`.
-2. Type the 6 digit code from the TV. (Tap "Show a code on the TV" if it has gone.)
-3. That phone now has its own token, stored in the browser. Add the page to the home screen.
+Point the phone's camera at the QR code the TV shows (the last step of the welcome; later: Halal TV's
+settings, About, "Phone as the remote", or hold Menu on the remote). The code in it pairs the phone at
+once. Without a camera, open the address beside it and type the 6 digits. That phone then has its own
+token, stored in the browser. Add the page to the home screen.
 
 A code lasts 3 minutes, works once, and is thrown away after 5 wrong tries. **Forget phones** on
 the TV, or on the setup page, signs every phone out.
 
 ## Use it as the home screen (optional)
 
-Switch on **Use as home screen** in Couch TV. On a plain Android TV that is enough. On Google TV the
-system launcher still wins the Home button, and **do not switch it off**: on some Google TVs (a
-Sony Bravia among them) the TV then loops at every restart
-([docs/TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md#if-your-tv-loops-after-a-restart)). The Couch TV tile in the app row opens
-setup, so choose **Open the home** there to see the home (it appears when the Home button doesn't already open Couch TV), or use option A's `apply.sh`, which takes
-the Home button with a watch and leaves the Google home on.
-The **Couch TV home watch** accessibility service is for Fire TV only. On any other TV it switches
-itself off when you turn it on, and that is expected.
+The welcome asks, and Halal TV's settings, About has it later, along with the way back. On Google TV
+**do not switch the system launcher off**: on some of them (a Sony Bravia among them) the TV then loops
+at every restart ([docs/TROUBLESHOOTING.md](../docs/TROUBLESHOOTING.md#if-your-tv-loops-after-a-restart)).
 If an older guide had you switch it off, switch it back on before the next restart:
 
 ```

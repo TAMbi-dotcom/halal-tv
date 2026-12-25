@@ -378,7 +378,7 @@ needed: `tv-home/android/gradlew` fetches Gradle 8.11.1 by itself.
    ```sh
    JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/android-sdk sh scripts/build-apk.sh
    ```
-   It prints where the APKs are (`dist/couch-tv-home.apk`, plus `dist/couch-tv-ontv.apk` for
+   It prints where the APKs are (`dist/couch-tv-home.apk`, plus `dist/halal-tv.apk` for
    option C, and `dist/couch-tv-sync.apk`, the experimental two TV sync helper,
    [SYNC.md](SYNC.md)). The on-TV app carries the phone remote inside it, so for that one the script builds
    `remote/` first, which needs **Node 20.19 or newer**. `apply.sh` finds `dist/couch-tv-home.apk`

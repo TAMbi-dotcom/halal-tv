@@ -44,7 +44,7 @@ class WelcomeRulesTest {
     @Test fun whereThePhoneLooks() {
         val n = TvScanRules.neighbours("192.168.1.42")
         assertEquals(253, n.size)
-        assertTrue("192.168.1.111" in n)
+        assertTrue("192.168.1.50" in n)
         assertFalse("192.168.1.42" in n)
         assertTrue(TvScanRules.neighbours("fe80::1").isEmpty())
         assertTrue(TvScanRules.neighbours("300.1.1.1").isEmpty())

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the couch-tv TV apps (release APKs) and prints where they are.
 #   dist/couch-tv-home.apk    the TV home (options A and B), from tv-home/android
-#   dist/couch-tv-ontv.apk    the "lives on the TV" app (option C), from on-tv/android, if present
+#   dist/halal-tv.apk         Halal TV itself: the app for the TV and the phone (option C), from on-tv/android
 #   dist/couch-tv-sync.apk    the two TVs in sync helper (experimental, docs/SYNC.md), from sync/android, if present
 #
 # Needs JDK 21 and the Android SDK with platform 34 and build tools 34 (docs/SETUP.md, "Building the
@@ -56,16 +56,16 @@ if [ -f "$ROOT/on-tv/android/settings.gradle.kts" ] || [ -f "$ROOT/on-tv/android
     else
       echo "Skipping the on-TV app (option C): it needs the phone remote built first, and that needs"
       echo "Node 20 or newer (npm), which this computer does not have. Install Node and run this again,"
-      echo "or download couch-tv-ontv.apk from the GitHub Releases page."
+      echo "or download halal-tv.apk from the GitHub Releases page."
       STATUS=1
     fi
   fi
   if [ -f "$ROOT/remote/dist/index.html" ]; then
     echo "Building the on-TV app (option C)"
     "$GW" -p "$ROOT/on-tv/android" --no-daemon -q clean assembleRelease
-    cp "$ROOT/on-tv/android/app/build/outputs/apk/release/app-release.apk" "$ROOT/dist/couch-tv-ontv.apk"
+    cp "$ROOT/on-tv/android/app/build/outputs/apk/release/app-release.apk" "$ROOT/dist/halal-tv.apk"
     OUT="$OUT
-$ROOT/dist/couch-tv-ontv.apk"
+$ROOT/dist/halal-tv.apk"
   fi
 fi
 

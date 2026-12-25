@@ -49,9 +49,9 @@ network as the stick.
    ```sh
    adb connect <stick-ip>:5555
    ```
-4. **Install** `couch-tv-ontv.apk` from [the Releases page](https://github.com/Seagey/couch-tv/releases):
+4. **Install** `halal-tv.apk` from [the Releases page](https://github.com/Seagey/couch-tv/releases):
    ```sh
-   adb -s <stick-ip>:5555 install couch-tv-ontv.apk
+   adb -s <stick-ip>:5555 install halal-tv.apk
    ```
 5. **Open Couch TV** on the stick and press **Use as home screen**. Skip Connect ADB unless you
    want the phone remote's keys.

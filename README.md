@@ -7,17 +7,21 @@ more languages.
 
 **[Русская версия ниже](#русский)**
 
-> **Status: early version, in development.** Tested on a Xiaomi Mi Box S (Android TV 9).
+**[Install it](https://tambi-dotcom.github.io/halal-tv/en/)**: the page asks which TV you have and shows the steps for it.
+
+> **Status: beta.** Tested on a Xiaomi Mi Box S (Android TV 9) and a TV with YaOS.
 
 ## What it does
 
 - **Prayer times** on the home: Fajr, sunrise, Dhuhr, Asr, Maghrib, Isha, with the next one
   highlighted and a countdown. Computed on the box itself, no internet needed.
-  - Methods: Diyanet (default), Spiritual Administration of Muslims of Russia, Muslim World League,
-    Umm al-Qura, Egypt, Karachi, ISNA, Moonsighting Committee, Dubai, Kuwait, Qatar, Singapore, Tehran.
+  - The method and Asr follow your country until you choose: Diyanet, Muslims of Russia (Moscow),
+    Tatarstan, Kazakhstan, Uzbekistan, Umm al-Qura, Egypt, Karachi, ISNA, Moonsighting Committee,
+    Dubai, Kuwait, Qatar, Singapore, Tehran, Muslim World League. Russia, Tatarstan and Kazakhstan are
+    checked against the timetables their boards publish (`tests/test_prayer_methods.js`).
   - Asr madhab (standard or Hanafi), a high-latitude rule, and a per-prayer offset in minutes to
     match your mosque's timetable.
-  - The city is chosen in Home settings → Place (Antalya by default).
+  - The city is chosen at the first start, from the TV's own time zone or by name, also offline.
 - **A note at prayer time** and **a reminder before** (5 to 30 minutes), with no adhan sound: on the
   home, and as a small card over any app (YouTube, films, live TV).
 - **Hijri date**, with a ±2 day correction (the start of the month is decided differently in
@@ -37,7 +41,10 @@ more languages.
 - **Kids mode** with a parent PIN and chosen apps; the background and prayer times stay.
 - **Streaming services** (Netflix, Prime Video and the like) can be hidden at first run. Nothing is
   uninstalled, and one button brings them back. YouTube stays.
+- **A welcome at the first start:** language, city, a check against your mosque's timetable, the Home
+  button, reminders over films, and a QR code that turns the phone into the remote. Two minutes.
 - **Phone remote** (a web page, no app store) for iPhone and Android.
+- **Updates in one press**, offered on the TV when a new version is out. Settings stay.
 - **Box clean-up:** switches off the maker's tracking, adverts and pushed services (see below).
 - Everything else from couch-tv: your apps in your order, Keep watching, quick buttons, settings on
   the TV itself.
@@ -45,32 +52,33 @@ more languages.
 ## Trust
 
 - No ads, no analytics, no accounts. Prayer times and the Hijri date are computed on the device.
-- The network is used only for the weather and the city search (Open-Meteo), and for checking
-  GitHub for updates if you switch that on.
+- The network is used only for the weather and the city search (Open-Meteo), covers for Keep watching
+  and the song that is playing (JustWatch, Apple), and a weekly look at GitHub for a new version, which
+  you can switch off.
 - Open source, MIT licence.
 
 ## Install
 
-From a Windows computer, with one command (box and computer on the same Wi-Fi):
+One file, `halal-tv.apk`, is the app for the TV **and** for the phone. On an Android phone it looks for
+the TVs on your Wi-Fi and installs itself on the one you pick; on a TV it is the home screen. Pictures
+and steps for each kind of TV: **[the install page](https://tambi-dotcom.github.io/halal-tv/en/)**.
 
-1. On the box: Settings → Device Preferences → About, press Build 7 times, then Developer options →
-   USB debugging.
-2. On the computer, download `install-windows.ps1` from the Releases page and run it in PowerShell:
-   `powershell -ExecutionPolicy Bypass -File install-windows.ps1`.
-   It finds the box on your Wi-Fi by itself (or pass `-Tv <IP address>`), downloads Google's adb and
-   the latest Halal TV, installs or updates it and makes it the home screen. The box asks "Allow USB debugging?" once: tick Always and press Allow.
-3. On the box, in Halal TV, press **Connect ADB**.
+| Your TV | The easy way |
+|---|---|
+| Android TV, Google TV, boxes (Xiaomi, TCL, Sony, Hisense, Philips, Haier...) | [`halal-tv.apk`](https://github.com/TAMbi-dotcom/halal-tv/releases/latest/download/halal-tv.apk) on an Android phone, open it, press Install. With an iPhone: the Downloader app on the TV, address `tambi-dotcom.github.io/halal-tv/t` |
+| YaOS (TVs with Alice) | the file on a USB stick, Apps, File manager |
+| Salute TV (Sber) | upload the file at apps.sber.ru/my, then Apps, My apps on the TV |
+| Fire TV on Fire OS | the Downloader app |
+| Samsung, LG, VIDAA, Vega OS | not Android: any box with Android TV or Google TV on an HDMI port |
 
-Updates install over the top and keep your settings. Early test builds (before 14 November 2026)
-used the id `dev.couchtv.ontv`: the script offers to remove one, because two copies would both answer
-the Home button.
+From a Windows computer: switch on USB debugging on the TV (Settings, Device Preferences or System,
+About, press Build 7 times, then Developer options), download `install-windows.ps1` from the
+[Releases page](https://github.com/TAMbi-dotcom/halal-tv/releases/latest) and run
+`powershell -ExecutionPolicy Bypass -File install-windows.ps1`. It finds the TV by itself.
 
-Phone remote: open the address the box shows in the phone's browser, type the code from the TV, and
-add the page to the home screen (Share → Add to Home Screen on iPhone, ⋮ → Add to Home screen on
-Android). The setup page is the same address with `/setup` on the end.
-
-To remove it: Settings → Apps → Halal TV → Uninstall on the box. The box's own home comes back by
-itself. Without a computer: [on-tv/README.md](on-tv/README.md).
+Updates install over the top and keep your settings. To go back to the TV's own home: Halal TV's
+settings, About, "Give the Home button back to the TV", or uninstall the app; the TV's own home is
+never switched off. For developers and other setups: [on-tv/README.md](on-tv/README.md).
 
 ## Box clean-up
 
@@ -84,10 +92,12 @@ remote, voice and Android's own parts are never switched off.
 - **Quran:** the screensaver quotes single ayat with the translator named, never the book as a whole.
   Arabic text (Uthmani): The Noble Qur'an Encyclopedia (quranenc.com). Translations of the meanings:
   Russian, Elmir Kuliev; English, Saheeh International; Turkish, Diyanet İşleri Başkanlığı; French,
-  Muhammad Hamidullah; Spanish, Muhammad Isa García; from QuranEnc, where translations are reviewed under
+  Muhammad Hamidullah; Spanish, Muhammad Isa García; Italian, Hamza Roberto Piccardo (word for word from
+  tanzil.net); from QuranEnc, where translations are reviewed under
   the Rowwad Translation Center: German, Frank Bubenheim and Nadeem Elyas; Portuguese, Helmi Nasr; Dutch
-  and Serbian, Rowwad Translation Center. Italian, Polish and Czech show the English translation for now;
+  and Serbian, Rowwad Translation Center. Polish and Czech show the English translation for now;
   suggestions of translations approved by scholars are welcome.
+- **Cities:** GeoNames (CC BY 4.0) through Open-Meteo's place search.
 - **The Beautiful Names of Allah:** the list, Russian transliteration, meanings and Quran references
   from the Encyclopedia of the Quran, Quran Academy
   ([Имена Аллаха](https://ru.quranacademy.org/encyclopedia/article/Asma-Husna)). The meanings exist
@@ -114,17 +124,22 @@ couch-tv updates: [UPSTREAM.md](UPSTREAM.md). Who made what, and under which lic
 Время намазов на главном экране, заставка с аятами вместо рекламы, хиджри-дата, Рамадан и пятница,
 одно из Прекрасных имён Аллаха каждый день. Без рекламы и без аналитики.
 
-> **Статус: ранняя версия, в разработке.** Проверяется на Xiaomi Mi Box S (Android TV 9).
+**[Установить](https://tambi-dotcom.github.io/halal-tv/ru/)**: страница спросит, какой у вас телевизор, и покажет шаги именно для него.
+
+> **Статус: бета.** Проверено на Xiaomi Mi Box S (Android TV 9) и на телевизоре с YaOS.
 
 ### Что умеет
 
 - **Время намазов** на главном экране: фаджр, восход, зухр, аср, магриб, иша, ближайший намаз
   подсвечен, рядом обратный отсчёт. Считается прямо на приставке, без интернета.
-  - Способы расчёта: Diyanet (по умолчанию), ДУМ РФ, Muslim World League, Умм аль-Кура, Египет,
-    Карачи, ISNA, Moonsighting Committee, Дубай, Кувейт, Катар, Сингапур, Тегеран.
+  - Способ расчёта и аср подставляются по вашей стране, пока вы не выберете сами: Diyanet, ДУМ РФ
+    (Москва), ДУМ Татарстана, ДУМ Казахстана, Узбекистан, Умм аль-Кура, Египет, Карачи, ISNA,
+    Moonsighting Committee, Дубай, Кувейт, Катар, Сингапур, Тегеран, Muslim World League. Россия,
+    Татарстан и Казахстан сверены с опубликованными таблицами (`tests/test_prayer_methods.js`).
   - Мазхаб для асра (стандартный или ханафитский), правило для высоких широт, поправка каждого
     времени по минутам под расписание вашей мечети.
-  - Город выбирается в «Настройки главного экрана» → «Место» (по умолчанию Анталья).
+  - Город выбирается при первом запуске: по часовому поясу телевизора или поиском, в том числе без
+    интернета.
 - **Уведомление о намазе** и **напоминание заранее** (5–30 минут), без звука азана: на главном экране
   и небольшой карточкой поверх любого приложения (YouTube, фильмы, ТВ).
 - **Хиджри-дата** с поправкой ±2 дня (начало месяца определяют по-разному).
@@ -141,39 +156,43 @@ couch-tv updates: [UPSTREAM.md](UPSTREAM.md). Who made what, and under which lic
 - **Детский режим** с родительским PIN и разрешёнными приложениями; фон и время намазов остаются.
 - **Стриминговые сервисы** (Netflix, Prime Video и подобные) при первом запуске предлагается скрыть.
   Они не удаляются и возвращаются одной кнопкой. YouTube остаётся.
+- **Приветствие при первом запуске:** язык, город, сверка с расписанием мечети, кнопка «Домой»,
+  напоминания поверх фильмов и QR-код, который превращает телефон в пульт. Две минуты.
 - **Пульт на телефоне** (веб-страница, без магазина приложений) для iPhone и Android.
+- **Обновление в одно нажатие:** телевизор сам предложит новую версию. Настройки сохраняются.
 - Всё остальное из couch-tv: ваши приложения в вашем порядке, «Продолжить просмотр», быстрые кнопки,
   настройки прямо на телевизоре.
 
 ### Доверие
 
 - Нет рекламы, нет аналитики, нет учётных записей. Время намазов и хиджри считаются на устройстве.
-- Сеть нужна только для погоды и поиска города (Open-Meteo) и для проверки обновлений на GitHub,
-  если вы её включили.
+- Сеть нужна только для погоды и поиска города (Open-Meteo), обложек «Продолжить просмотр» и
+  играющей песни (JustWatch, Apple) и для проверки новой версии на GitHub раз в неделю (её можно
+  выключить).
 - Код открыт, лицензия MIT.
 
 ### Установка
 
-С компьютера на Windows, одной командой (приставка и ПК в одной сети Wi-Fi):
+Один файл, `halal-tv.apk`, это приложение и для телевизора, **и** для телефона. На телефоне Android оно
+ищет телевизоры в вашей сети Wi-Fi и ставит себя на выбранный, на телевизоре становится главным экраном.
+Шаги с картинками для каждого телевизора: **[страница установки](https://tambi-dotcom.github.io/halal-tv/ru/)**.
 
-1. На приставке: «Настройки → Настройки устройства → Об устройстве», 7 раз нажать «Сборка», затем
-   «Для разработчиков» → «Отладка по USB».
-2. На ПК скачайте `install-windows.ps1` со страницы выпусков и запустите в PowerShell:
-   `powershell -ExecutionPolicy Bypass -File install-windows.ps1`.
-   Скрипт сам найдёт приставку в вашей сети Wi-Fi (или укажите `-Tv <IP приставки>`), скачает adb от
-   Google и последнюю версию Halal TV, установит или обновит её и сделает главным экраном. Приставка один раз спросит «Разрешить отладку по USB?» — «Всегда» и «Разрешить».
-3. На приставке в Halal TV нажмите **Connect ADB**.
+| Ваш телевизор | Простой способ |
+|---|---|
+| Android TV, Google TV, приставки (Xiaomi, TCL, Sony, Hisense, Philips, Haier...) | [`halal-tv.apk`](https://github.com/TAMbi-dotcom/halal-tv/releases/latest/download/halal-tv.apk) на телефон Android, открыть, нажать «Установить». С iPhone: приложение Downloader на телевизоре, адрес `tambi-dotcom.github.io/halal-tv/t` |
+| YaOS (телевизоры с Алисой) | файл на флешке, Приложения, Файловый менеджер |
+| Салют ТВ (Сбер) | загрузить файл на apps.sber.ru/my, потом на телевизоре Приложения, Мои приложения |
+| Fire TV на Fire OS | приложение Downloader |
+| Samsung, LG, VIDAA, Vega OS | это не Android: подойдёт любая приставка с Android TV или Google TV |
 
-Обновления ставятся поверх, настройки сохраняются. Ранние тестовые сборки (до 14 ноября 2026) стояли
-под именем `dev.couchtv.ontv`: скрипт спросит, удалить ли такую сборку, потому что две копии спорят за
-кнопку «Домой».
+С компьютера на Windows: включите на телевизоре отладку по USB (Настройки, Настройки устройства или
+Система, Об устройстве, 7 раз «Сборка», потом «Для разработчиков»), скачайте `install-windows.ps1` со
+[страницы выпусков](https://github.com/TAMbi-dotcom/halal-tv/releases/latest) и запустите
+`powershell -ExecutionPolicy Bypass -File install-windows.ps1`. Телевизор скрипт найдёт сам.
 
-Пульт на телефоне: откройте в браузере телефона адрес, который показывает приставка, введите код с
-экрана и добавьте страницу на домашний экран («Поделиться → На экран „Домой“» на iPhone, «⋮ → Добавить
-на главный экран» на Android). Страница настройки — тот же адрес с `/setup` на конце.
-
-Удалить: «Настройки → Приложения → Halal TV → Удалить» на приставке. Главный экран приставки при этом
-возвращается сам. Без компьютера: [on-tv/README.md](on-tv/README.md).
+Обновления ставятся поверх, настройки сохраняются. Вернуть родной экран телевизора: настройки Halal TV,
+«О программе», «Вернуть кнопку «Домой» телевизору», или удалите приложение. Родной экран никогда не
+отключается. Для разработчиков и других вариантов: [on-tv/README.md](on-tv/README.md).
 
 ### Очистка приставки
 
@@ -187,9 +206,10 @@ couch-tv updates: [UPSTREAM.md](UPSTREAM.md). Who made what, and under which lic
 - **Коран:** аяты на заставке — цитаты отдельных аятов с указанием переводчика, не книга целиком.
   Арабский текст (усмановский) — The Noble Qur'an Encyclopedia (quranenc.com). Переводы смыслов:
   русский — Эльмир Кулиев; английский — Saheeh International; турецкий — Diyanet İşleri Başkanlığı;
-  французский — Мухаммад Хамидуллах; испанский — Мухаммад Иса Гарсия; из QuranEnc, где переводы
+  французский — Мухаммад Хамидуллах; испанский — Мухаммад Иса Гарсия; итальянский — Хамза Роберто
+  Пиккардо (дословно с tanzil.net); из QuranEnc, где переводы
   проверяются под руководством Rowwad Translation Center: немецкий — Франк Бубенхайм и Надим Элиас;
-  португальский — Хельми Наср; нидерландский и сербский — Rowwad Translation Center. Для итальянского,
+  португальский — Хельми Наср; нидерландский и сербский — Rowwad Translation Center. Для
   польского и чешского пока показывается английский перевод: предложения переводов, одобренных учёными,
   приветствуются.
 - **Прекрасные имена Аллаха:** список, транслитерация, значения и ссылки на аяты — из «Энциклопедии

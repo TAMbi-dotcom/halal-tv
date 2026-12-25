@@ -1,5 +1,27 @@
 # Instructions for the AI agent setting this up
 
+## Halal TV first
+
+This repository is Halal TV, a fork of couch-tv for Muslim families. For it, the short way below replaces
+most of what follows; the rest of this file is couch-tv's own guide and still holds for its other options
+(A and B) and for TVs that are not Android. The rules at the end hold for everything.
+
+1. **Ask which TV they have** and open the matching steps of the install page with them:
+   https://tambi-dotcom.github.io/halal-tv/ (sources: `site/words.json`, `scripts/build-site.py`). One file,
+   `halal-tv.apk` from [this repository's releases](https://github.com/TAMbi-dotcom/halal-tv/releases/latest),
+   is the app for the TV and for an Android phone, and the phone can install it on the TV by itself.
+2. **From this computer**, if they prefer it: `scripts/find-tvs.py`, then `scripts/check-tv.py <address>`
+   (both only look). Read the plan back and wait for a clear yes. Then USB debugging on the TV, and
+   `scripts/install-windows.ps1` on Windows or, elsewhere, `adb install -r halal-tv.apk`, `adb shell appops set
+   org.halaltv.tv SYSTEM_ALERT_WINDOW allow`, the same for `GET_USAGE_STATS`, and `adb shell am start -n
+   org.halaltv.tv/dev.couchtv.ontv.StartActivity`.
+3. **The TV asks the rest itself**: language, city, prayer times to compare with their mosque, the Home
+   button, reminders over films, the streaming services, a QR code for the phone. Stay with them through it.
+   Never choose a prayer method or an Asr school for them: they compare with their mosque.
+4. **Undo:** Halal TV's settings, About, "Give the Home button back to the TV", or uninstall the app.
+
+---
+
 You are helping someone put couch-tv on their TV. Assume they are not technical. Your job has four
 parts, in this order, and you never skip ahead:
 
@@ -40,8 +62,9 @@ The steps in docs/SETUP.md are numbered 1 to 6. Option A uses steps 1, 2 and 6. 
    `python3-venv` or use `uv venv --seed .venv` instead. On a Mac the first `python3` or `git` may pop up "install the command line
    developer tools": tell them to press Install and wait a few minutes. That is normal.
 2. **Get the TV apps from the Releases page first.** Download `couch-tv-home.apk` (options A
-   and B) and `couch-tv-ontv.apk` (option C) from
-   [the GitHub Releases page](https://github.com/Seagey/couch-tv/releases) into `dist/` (git
+   and B) and `halal-tv.apk` (option C) from
+   [the GitHub Releases page](https://github.com/Seagey/couch-tv/releases) (Halal TV's own file is in
+   [ours](https://github.com/TAMbi-dotcom/halal-tv/releases/latest)) into `dist/` (git
    ignores it), for example `curl -fL -o dist/couch-tv-home.apk
    https://github.com/Seagey/couch-tv/releases/latest/download/couch-tv-home.apk`. Only if that
    fails (no release, no network to GitHub) build them with `scripts/build-apk.sh` (docs/SETUP.md,

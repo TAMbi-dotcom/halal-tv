@@ -7,13 +7,14 @@
        5555). The TV asks "Allow USB debugging?" once: tick "Always allow" and press Allow.
     3. Installs Halal TV, or updates it in place. If the copy on the TV was signed with another key,
        it asks before removing it (its settings go with it).
-    4. Makes Halal TV the home screen (the TV's own home stays installed), lets it show the
-       prayer-time card over other apps, and opens it.
+    4. Makes Halal TV the home screen (the TV's own home stays installed), gives it the rights you
+       would otherwise switch on by hand (a line at prayer time over other apps, and bringing the
+       home back on TVs whose Home button opens their own), and opens it. It asks the rest on the TV.
 
   Use:
     powershell -ExecutionPolicy Bypass -File install-windows.ps1
-    powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Apk C:\path\halal-tv-ontv.apk
-    powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Tv 192.168.1.111   (skip the search)
+    powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Apk C:\path\halal-tv.apk
+    powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Tv 192.168.1.50   (skip the search)
   Without -Apk it downloads the latest release from GitHub.
   Undo: Settings, Apps, Halal TV, Uninstall on the TV.
 #>
@@ -171,13 +172,15 @@ Set-Content -Path $LastFile -Value $Tv
 
 Step "4. Halal TV"
 if (-not $Apk) {
-  $Apk = Join-Path $Dir "halal-tv-ontv.apk"
+  $Apk = Join-Path $Dir "halal-tv.apk"
   Say "Downloading the newest Halal TV from github.com/$Repo ..."
   # The releases list, newest first, includes the beta (pre-)releases that /releases/latest skips.
   $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases?per_page=10" -Headers @{ "User-Agent" = "halal-tv-installer" }
-  $asset = $rel | ForEach-Object { $_.assets } | Where-Object { $_.name -eq "halal-tv-ontv.apk" } | Select-Object -First 1
-  if (-not $asset) { throw "No Halal TV release found on github.com/$Repo. Download halal-tv-ontv.apk yourself and pass -Apk." }
-  Say "Version: $(($rel | Where-Object { $_.assets.name -contains 'halal-tv-ontv.apk' } | Select-Object -First 1).tag_name)"
+  # halal-tv-ontv.apk is what 0.1.0 called the same file.
+  $withApp = $rel | Where-Object { ($_.assets.name -contains "halal-tv.apk") -or ($_.assets.name -contains "halal-tv-ontv.apk") } | Select-Object -First 1
+  if (-not $withApp) { throw "No Halal TV release found on github.com/$Repo. Download halal-tv.apk yourself and pass -Apk." }
+  $asset = $withApp.assets | Where-Object { $_.name -in "halal-tv.apk", "halal-tv-ontv.apk" } | Sort-Object { $_.name.Length } | Select-Object -First 1
+  Say "Version: $($withApp.tag_name)"
   Invoke-WebRequest $asset.browser_download_url -OutFile $Apk
 }
 if (-not (Test-Path $Apk)) { throw "No app file at $Apk" }
@@ -207,6 +210,8 @@ Step "5. Home screen"
 AdbText -s "${Tv}:5555" shell pm grant $Pkg android.permission.READ_TV_LISTINGS | Out-Null
 # The prayer-time card over other apps (Netflix, YouTube...) needs "display over other apps".
 AdbText -s "${Tv}:5555" shell appops set $Pkg SYSTEM_ALERT_WINDOW allow | Out-Null
-& $Adb -s "${Tv}:5555" shell am start -n "$Pkg/$Cls.SetupActivity" | Out-Null
-Say "Done. On the TV: press Connect ADB in Halal TV (and Allow), then press Home."
-Say "Undo: Settings, Apps, Halal TV, Uninstall."
+# Seeing the TV's own home come forward (Google TV, some makers' TVs) needs "usage access".
+AdbText -s "${Tv}:5555" shell appops set $Pkg GET_USAGE_STATS allow | Out-Null
+& $Adb -s "${Tv}:5555" shell am start -n "$Pkg/$Cls.StartActivity" | Out-Null
+Say "Done. Look at the TV: Halal TV asks for your language and city and shows a code for your phone."
+Say "Undo: Halal TV's settings, About, or Settings, Apps, Halal TV, Uninstall on the TV."

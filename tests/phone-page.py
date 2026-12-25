@@ -9,8 +9,10 @@ from playwright.sync_api import sync_playwright
 
 PAGE = (pathlib.Path(__file__).resolve().parent.parent / "on-tv/web/phone/index.html").as_uri()
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else None
+NAMES = {"ru": ("Mi Box в гостиной", "TCL в спальне", "Кухня"), "en": ("Living room Mi Box", "Bedroom TCL", "Kitchen"),
+         "ar": ("Mi Box غرفة الجلوس", "TCL غرفة النوم", "المطبخ"), "tr": ("Salondaki Mi Box", "Yatak odası TCL", "Mutfak")}
 TVS = [
-    {"ip": "192.168.1.111", "name": "Mi Box в гостиной", "model": "MIBOX4", "adb": True, "tls": 0, "pair": 0, "halal": "", "cast": True},
+    {"ip": "192.168.1.50", "name": "Mi Box в гостиной", "model": "MIBOX4", "adb": True, "tls": 0, "pair": 0, "halal": "", "cast": True},
     {"ip": "192.168.1.60", "name": "TCL в спальне", "model": "Smart TV Pro", "adb": False, "tls": 0, "pair": 0, "halal": "", "cast": True},
     {"ip": "192.168.1.73", "name": "Google TV Streamer", "model": "", "adb": False, "tls": 38211, "pair": 41877, "halal": "", "cast": True},
     {"ip": "192.168.1.85", "name": "Кухня", "model": "", "adb": True, "tls": 0, "pair": 0, "halal": "0.1.0", "cast": False},
@@ -32,6 +34,7 @@ def main():
     with sync_playwright() as pw:
         b = pw.chromium.launch(executable_path=exe, args=["--no-sandbox", "--allow-file-access-from-files"])
         for lang in ("ru", "ar", "en", "tr"):
+            for tv, name in zip((TVS[0], TVS[1], TVS[3]), NAMES[lang]): tv["name"] = name
             cx = b.new_context(viewport={"width": 393, "height": 851}, device_scale_factor=2, locale=lang)
             pg = cx.new_page()
             errors = []
@@ -49,7 +52,7 @@ def main():
             assert pg.locator(".tv").count() == 4 and wide(); shot("2-found", True)
             pg.locator('[data-do="remote"]').click(); assert calls() == ["remote 192.168.1.85"]
             # the Mi Box: USB debugging is on
-            pg.locator('[data-do="install"]').first.click(); assert calls() == ["install 192.168.1.111:5555"]
+            pg.locator('[data-do="install"]').first.click(); assert calls() == ["install 192.168.1.50:5555"]
             tell("step", {"step": "allow", "percent": 0}); shot("3-allow")
             assert pg.evaluate("phone.back()") is True and pg.locator(".steps").count() == 1   # Back does not break it off
             tell("step", {"step": "copying", "percent": 1}); tell("step", {"step": "copying", "percent": 62})
@@ -63,7 +66,7 @@ def main():
             for why in "unreachable refused old slow space copy other_key newer blocked failed".split():
                 tell("stopped", {"why": why}); assert "w_" not in pg.locator(".note.bad").inner_text(), why
             shot("6-stopped")
-            pg.locator('[data-do="retry"]').click(); assert calls() == ["install 192.168.1.111:5555"]
+            pg.locator('[data-do="retry"]').click(); assert calls() == ["install 192.168.1.50:5555"]
             tell("stopped", {"why": "refused"}); assert pg.evaluate("phone.back()") is True
             # wireless debugging: the code, then the installation over the other port
             pg.locator('[data-do="code"]').click(); pg.locator("#code").fill("12345"); pg.locator('[data-do="pair"]').click(); assert calls() == []

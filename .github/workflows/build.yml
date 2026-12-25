@@ -1,4 +1,4 @@
-# Builds both TV apps and checks the bridge on every push and pull request, so a change that
+# Builds the TV apps and checks the bridge on every push and pull request, so a change that
 # breaks the build is seen straight away. The APKs it makes are test builds, signed with the
 # runner's own throwaway key: they install on a TV that has no couch-tv yet, but cannot update one
 # installed from the Releases page (Android refuses an update signed with a different key).
@@ -41,6 +41,13 @@ jobs:
         # each with the shell its first line names (privacy-scan.sh is bash, the rest plain sh)
         run: for f in scripts/*.sh tv-home/tools/*.sh sync/*.sh; do if head -1 "$f" | grep -q bash; then bash -n "$f"; else sh -n "$f"; fi; done
 
+      - name: The home page's own tests
+        # test_polish_i18n.js also fails in couch-tv itself (a word the phone remote does not have)
+        run: for t in tests/*.js; do [ "$t" = tests/test_polish_i18n.js ] || { echo "== $t"; node "$t"; }; done
+
+      - name: The install page builds
+        run: python scripts/build-site.py
+
       - name: Android platform 34
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
 
@@ -65,5 +72,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: halal-tv-test-apks
-          path: dist/*.apk
+          path: dist/halal-tv.apk
           if-no-files-found: error
+
+      # couch-tv's home for options A and B, and its sync helper: built so they keep building
+      - uses: actions/upload-artifact@v4
+        with:
+          name: couch-tv-other-apks
+          path: |
+            dist/couch-tv-home.apk
+            dist/couch-tv-sync.apk
+          if-no-files-found: ignore

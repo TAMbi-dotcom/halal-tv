@@ -1,25 +1,24 @@
-**Beta.** Tested on a Xiaomi Mi Box S (Android TV 9).
+**Install it from your phone:** https://tambi-dotcom.github.io/halal-tv/
 
-**Install from Windows:** download `install-windows.ps1` and `halal-tv-ontv.apk`, put them in one
-folder, then in PowerShell in that folder (it finds the box on your Wi-Fi by itself):
+`halal-tv.apk` is one file for the TV and for an Android phone. Open it on the phone: it finds the TV on
+your Wi-Fi and puts itself there. On the TV it asks for your city, shows today's prayer times to compare
+with your mosque, and offers to become the home screen. Already have Halal TV 0.1? Install it over the
+top, your settings stay. `install-windows.ps1` is the way from a Windows computer.
 
-```
-powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Apk .\halal-tv-ontv.apk
-```
-
-Without a computer: [on-tv/README.md](https://github.com/TAMbi-dotcom/halal-tv/blob/halal-tv-base/on-tv/README.md).
-`halal-tv-home.apk` is the home-only variant (couch-tv option A/B) and is not needed for the usual install.
+New in this version: a welcome at the first start, installing from a phone, a QR code for the phone
+remote, updates in one press, prayer times by the timetable of your country (Russia, Tatarstan and
+Kazakhstan checked against their boards), the Hijri date written properly in every language, and a home
+for Arabic where nothing covers the clock.
 
 ---
 
-**Бета.** Проверено на Xiaomi Mi Box S (Android TV 9).
+**Установка с телефона:** https://tambi-dotcom.github.io/halal-tv/ru/
 
-**Установка с Windows:** скачайте `install-windows.ps1` и `halal-tv-ontv.apk` в одну папку и
-выполните в PowerShell из этой папки (приставку скрипт найдёт сам):
+`halal-tv.apk` один и для телевизора, и для телефона Android. Откройте его на телефоне: он найдёт
+телевизор в вашей сети Wi-Fi и поставит себя на него. На телевизоре он спросит город, покажет время
+намазов для сверки с вашей мечетью и предложит стать главным экраном. Уже стоит Halal TV 0.1?
+Устанавливайте поверх, настройки сохранятся. `install-windows.ps1` нужен для установки с компьютера.
 
-```
-powershell -ExecutionPolicy Bypass -File install-windows.ps1 -Apk .\halal-tv-ontv.apk
-```
-
-`halal-tv-home.apk` — вариант «только главный экран» (варианты A/B из couch-tv), для обычной установки
-он не нужен.
+Новое: приветствие при первом запуске, установка с телефона, QR-код для пульта, обновление в одно
+нажатие, время намазов по таблицам вашей страны (Россия, Татарстан и Казахстан сверены), дата по хиджре
+на всех языках и арабский экран, где ничто не закрывает часы.

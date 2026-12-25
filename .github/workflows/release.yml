@@ -1,7 +1,9 @@
-# Halal TV releases: push a tag such as v0.1.0 and this builds the TV apps, signs them with the fixed
-# key in the DEBUG_KEYSTORE secret (the same one as the test builds, so either can update the other)
-# and attaches halal-tv-ontv.apk and halal-tv-home.apk to a GitHub Release.
-# scripts/install-windows.ps1 downloads halal-tv-ontv.apk from the newest release, beta ones included.
+# Halal TV releases: publish a release on GitHub with a new tag such as v0.2.0 (or push the tag) and this
+# builds the app, signs it with the fixed key in the DEBUG_KEYSTORE secret (the same one as the test builds,
+# so either can update the other) and attaches halal-tv.apk and install-windows.ps1 to it.
+# The install page and the TV's own updates take halal-tv.apk from the latest release, so publish it as the
+# latest one, not as a pre-release. The tag has to match versionName in on-tv/android/app/build.gradle.kts:
+# a TV offers an update when the tag is newer than what it runs.
 name: Release
 
 on:
@@ -30,6 +32,12 @@ jobs:
           node-version: "20"
       - name: Android platform 34
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+      - name: The tag matches the app
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' on-tv/android/app/build.gradle.kts)
+          [ "$TAG" = "v$V" ] || { echo "The tag is $TAG, the app says $V: use v$V, or change versionName first."; exit 1; }
       - name: Signing key
         env:
           DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
@@ -42,13 +50,12 @@ jobs:
       - name: Name the files
         run: |
           mkdir -p out
-          cp dist/couch-tv-ontv.apk out/halal-tv-ontv.apk
-          cp dist/couch-tv-home.apk out/halal-tv-home.apk
+          cp dist/halal-tv.apk out/
           cp scripts/install-windows.ps1 out/
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Halal TV $TAG" --notes-file .github/release-notes.md --prerelease
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Halal TV $TAG" --notes-file .github/release-notes.md --latest
           gh release upload "$TAG" out/* --clobber

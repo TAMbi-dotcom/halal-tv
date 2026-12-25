@@ -272,9 +272,15 @@ class HomeActivity : Activity() {
         // ---- Halal TV: the welcome (tv-home/web/welcome.js) and Home settings, About ----
         /** What this TV is, for sensible defaults: memory, Android version, time zone (Device.facts). */
         @JavascriptInterface fun facts(): String = Device.facts(this@HomeActivity).toString()
-        /** "held": the Home button opens this home, as far as Android and this app know. "ask": it can be asked for. */
-        @JavascriptInterface fun homeState(): String =
-            if (App.homeEnabled(this@HomeActivity) && (Store.bool("home_works") || HomeRole.held(this@HomeActivity))) "held" else "ask"
+        /** "held": the Home button opens this home, as far as Android and this app know. "ask": it can be asked for.
+         *  On Google TV Android's default means nothing (its own home comes up anyway), so there only a Home press
+         *  that worked, or the watch being on, counts. */
+        @JavascriptInterface fun homeState(): String {
+            val c = this@HomeActivity
+            if (!App.homeEnabled(c)) return "ask"
+            val sure = Store.bool("home_works") || FireHome.watchHomes
+            return if (sure || (HomeRole.held(c) && !HomeRole.googleTv(c))) "held" else "ask"
+        }
         /** on: switched on; works: the Home button has opened it; usage, overlay: the two rights the watch needs. */
         @JavascriptInterface fun home(): String = JSONObject()
             .put("on", App.homeEnabled(this@HomeActivity)).put("held", HomeRole.held(this@HomeActivity)).put("works", Store.bool("home_works"))
