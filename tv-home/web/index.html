@@ -87,12 +87,14 @@
 </div>
 <!-- a short confirmation, for something that happened by itself (the weekly Developer Mode extend) -->
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!-- what the home says after a key press ("Opening YouTube", "The TV did not answer"): the same dark pill, so it reads
+     over any scene, and it also shows when there is no Keep watching row -->
+<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <main class="home">
   <section class="shelf" id="shelf-section" aria-labelledby="shelf-title">
     <header class="shelf-head">
       <h2 id="shelf-title">Keep watching</h2>
-      <p class="status" id="status"></p>
     </header>
     <!-- Night look: Now playing (#31) moves into this slot, the first card of the row -->
     <div class="shelf-row"><div class="np-slot" id="np-slot"></div><div class="shelf-clip"><div class="shelf-track" id="shelf"></div></div></div>

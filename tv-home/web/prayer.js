@@ -10,6 +10,7 @@
 //   adj        minutes added to each time, to match the local mosque's timetable
 //   hijri_adj  days added to the Hijri date (-2..2), since the month's start is decided by sighting
 //   notify     a note on the home at each prayer time; before: minutes ahead for a reminder (0: none)
+//   size       the card on the home: normal, or large for reading from a sofa (with the city and a bar for the wait)
 //   over       the same note over YouTube and other apps (the Halal TV app only; false: on the home only)
 //   show       the card on the home
 (function () {
@@ -47,6 +48,7 @@
       hanafi: "Hanafi", high: "High latitudes", high_auto: "Automatic", high_middle: "Middle of the night",
       high_seventh: "One seventh of the night", high_angle: "Twilight angle", adj_head: "Adjust to your mosque",
       adj_sub: "Left and right change it by a minute.", min: "{n} min", hijri_adj: "Hijri date correction",
+      size: "Card size", size_normal: "Normal", size_large: "Large",
       days: "{n} days", notify: "Note at prayer time", before: "Reminder before", before_none: "None",
       place: "Place", place_note: "Prayer times use the place from Location.", events: "Events of the year",
       on: "On", off: "Off", auto_of: "{name} (by country)", by_cc: "By country", russia: "Muslims of Russia (Moscow)", russia16: "Russia, Fajr 16°", tatarstan: "Muslims of Tatarstan", kazakhstan: "Muslims of Kazakhstan", uzbekistan: "Uzbekistan (15°)",
@@ -62,6 +64,7 @@
       hanafi: "Ханафитский", high: "Высокие широты", high_auto: "Автоматически", high_middle: "Середина ночи",
       high_seventh: "Седьмая часть ночи", high_angle: "Угол сумерек", adj_head: "Поправка под вашу мечеть",
       adj_sub: "Влево и вправо меняют на минуту.", min: "{n} мин", hijri_adj: "Поправка даты по хиджре",
+      size: "Размер карточки", size_normal: "Обычный", size_large: "Крупный",
       days: "{n} дн.", notify: "Уведомление о намазе", before: "Напоминание заранее", before_none: "Нет",
       place: "Место", place_note: "Время намазов считается для места из раздела «Место».", events: "События года",
       on: "Вкл.", off: "Выкл.", auto_of: "{name} (по стране)", by_cc: "По стране", russia: "ДУМ РФ (Москва)", russia16: "Россия, фаджр 16°", tatarstan: "ДУМ Татарстана", kazakhstan: "ДУМ Казахстана", uzbekistan: "Узбекистан (15°)",
@@ -77,6 +80,7 @@
       hanafi: "الحنفي", high: "خطوط العرض العليا", high_auto: "تلقائي", high_middle: "منتصف الليل",
       high_seventh: "سُبع الليل", high_angle: "زاوية الشفق", adj_head: "ضبط حسب مسجدك",
       adj_sub: "اليمين واليسار يغيّران دقيقة.", min: "{n} د", hijri_adj: "تصحيح التاريخ الهجري",
+      size: "حجم البطاقة", size_normal: "عادي", size_large: "كبير",
       days: "{n} يوم", notify: "تنبيه عند وقت الصلاة", before: "تذكير قبل الصلاة", before_none: "بلا",
       place: "المكان", place_note: "تُحسب المواقيت للمكان المختار في قسم الموقع.", events: "مناسبات العام",
       on: "تشغيل", off: "إيقاف", auto_of: "{name} (حسب البلد)", by_cc: "حسب البلد", russia: "مسلمو روسيا (موسكو)", russia16: "روسيا، الفجر 16°", tatarstan: "مسلمو تتارستان", kazakhstan: "مسلمو كازاخستان", uzbekistan: "أوزبكستان (15°)",
@@ -92,6 +96,7 @@
       hanafi: "Hanefi", high: "Yüksek enlemler", high_auto: "Otomatik", high_middle: "Gece yarısı",
       high_seventh: "Gecenin yedide biri", high_angle: "Şafak açısı", adj_head: "Camiinize göre ayarlayın",
       adj_sub: "Sağ ve sol bir dakika değiştirir.", min: "{n} dk", hijri_adj: "Hicri tarih düzeltmesi",
+      size: "Kart boyutu", size_normal: "Normal", size_large: "Büyük",
       days: "{n} gün", notify: "Vakit bildirimi", before: "Önceden hatırlatma", before_none: "Yok",
       place: "Konum", place_note: "Vakitler Konum bölümündeki yere göre hesaplanır.", events: "Yılın dini günleri",
       on: "Açık", off: "Kapalı", auto_of: "{name} (ülkeye göre)", by_cc: "Ülkeye göre", russia: "Rusya Müslümanları (Moskova)", russia16: "Rusya, imsak 16°", tatarstan: "Tataristan Müslümanları", kazakhstan: "Kazakistan Müslümanları", uzbekistan: "Özbekistan (15°)",
@@ -107,6 +112,7 @@
       hanafi: "Hanafitisch", high: "Hohe Breitengrade", high_auto: "Automatisch", high_middle: "Mitte der Nacht",
       high_seventh: "Ein Siebtel der Nacht", high_angle: "Dämmerungswinkel", adj_head: "An deine Moschee anpassen",
       adj_sub: "Links und rechts ändern es um eine Minute.", min: "{n} Min.", hijri_adj: "Korrektur des Hidschri-Datums",
+      size: "Kartengröße", size_normal: "Normal", size_large: "Groß",
       days: "{n} Tage", notify: "Hinweis zur Gebetszeit", before: "Erinnerung vorher", before_none: "Keine",
       place: "Ort", place_note: "Die Gebetszeiten gelten für den Ort aus dem Abschnitt „Ort“.", events: "Besondere Tage des Jahres",
       on: "An", off: "Aus", auto_of: "{name} (nach Land)", by_cc: "Nach Land", russia: "Muslime Russlands (Moskau)", russia16: "Russland, Fadschr 16°", tatarstan: "Muslime Tatarstans", kazakhstan: "Muslime Kasachstans", uzbekistan: "Usbekistan (15°)",
@@ -122,6 +128,7 @@
       hanafi: "Hanafite", high: "Hautes latitudes", high_auto: "Automatique", high_middle: "Milieu de la nuit",
       high_seventh: "Un septième de la nuit", high_angle: "Angle du crépuscule", adj_head: "Ajuster à votre mosquée",
       adj_sub: "Gauche et droite changent d'une minute.", min: "{n} min", hijri_adj: "Correction de la date hégirienne",
+      size: "Taille de la carte", size_normal: "Normale", size_large: "Grande",
       days: "{n} jours", notify: "Rappel à l'heure de la prière", before: "Rappel avant", before_none: "Aucun",
       place: "Lieu", place_note: "Les heures sont calculées pour le lieu de la section « Lieu ».", events: "Jours de l'année",
       on: "Oui", off: "Non", auto_of: "{name} (selon le pays)", by_cc: "Selon le pays", russia: "Musulmans de Russie (Moscou)", russia16: "Russie, Fajr 16°", tatarstan: "Musulmans du Tatarstan", kazakhstan: "Musulmans du Kazakhstan", uzbekistan: "Ouzbékistan (15°)",
@@ -137,6 +144,7 @@
       hanafi: "Hanafí", high: "Latitudes altas", high_auto: "Automático", high_middle: "Mitad de la noche",
       high_seventh: "Un séptimo de la noche", high_angle: "Ángulo del crepúsculo", adj_head: "Ajustar a tu mezquita",
       adj_sub: "Izquierda y derecha cambian un minuto.", min: "{n} min", hijri_adj: "Corrección de la fecha de la hégira",
+      size: "Tamaño de la tarjeta", size_normal: "Normal", size_large: "Grande",
       days: "{n} días", notify: "Aviso a la hora de la oración", before: "Aviso previo", before_none: "Ninguno",
       place: "Lugar", place_note: "Los horarios se calculan para el lugar de la sección «Ubicación».", events: "Días del año",
       on: "Sí", off: "No", auto_of: "{name} (según el país)", by_cc: "Según el país", russia: "Musulmanes de Rusia (Moscú)", russia16: "Rusia, Fajr 16°", tatarstan: "Musulmanes de Tartaristán", kazakhstan: "Musulmanes de Kazajistán", uzbekistan: "Uzbekistán (15°)",
@@ -152,6 +160,7 @@
       hanafi: "Hanafita", high: "Latitudini alte", high_auto: "Automatico", high_middle: "Metà della notte",
       high_seventh: "Un settimo della notte", high_angle: "Angolo del crepuscolo", adj_head: "Regola sulla tua moschea",
       adj_sub: "Sinistra e destra cambiano di un minuto.", min: "{n} min", hijri_adj: "Correzione della data dell'Egira",
+      size: "Dimensione della scheda", size_normal: "Normale", size_large: "Grande",
       days: "{n} giorni", notify: "Avviso all'ora della preghiera", before: "Promemoria prima", before_none: "Nessuno",
       place: "Luogo", place_note: "Gli orari valgono per il luogo della sezione «Località».", events: "Giorni dell'anno",
       on: "Sì", off: "No", auto_of: "{name} (in base al Paese)", by_cc: "In base al Paese", russia: "Musulmani di Russia (Mosca)", russia16: "Russia, Fajr 16°", tatarstan: "Musulmani del Tatarstan", kazakhstan: "Musulmani del Kazakistan", uzbekistan: "Uzbekistan (15°)",
@@ -167,6 +176,7 @@
       hanafi: "Hanafi", high: "Hoge breedtegraden", high_auto: "Automatisch", high_middle: "Midden van de nacht",
       high_seventh: "Een zevende van de nacht", high_angle: "Schemeringshoek", adj_head: "Afstemmen op je moskee",
       adj_sub: "Links en rechts veranderen een minuut.", min: "{n} min", hijri_adj: "Correctie van de hidjri-datum",
+      size: "Kaartgrootte", size_normal: "Normaal", size_large: "Groot",
       days: "{n} dagen", notify: "Melding op gebedstijd", before: "Herinnering vooraf", before_none: "Geen",
       place: "Plaats", place_note: "De tijden gelden voor de plaats uit het onderdeel Locatie.", events: "Dagen van het jaar",
       on: "Aan", off: "Uit", auto_of: "{name} (volgens land)", by_cc: "Volgens land", russia: "Moslims van Rusland (Moskou)", russia16: "Rusland, Fajr 16°", tatarstan: "Moslims van Tatarstan", kazakhstan: "Moslims van Kazachstan", uzbekistan: "Oezbekistan (15°)",
@@ -182,6 +192,7 @@
       hanafi: "Hanaficki", high: "Wysokie szerokości geograficzne", high_auto: "Automatycznie", high_middle: "Środek nocy",
       high_seventh: "Jedna siódma nocy", high_angle: "Kąt zmierzchu", adj_head: "Dopasuj do swojego meczetu",
       adj_sub: "Lewo i prawo zmieniają o minutę.", min: "{n} min", hijri_adj: "Korekta daty hidżry",
+      size: "Rozmiar karty", size_normal: "Normalny", size_large: "Duży",
       days: "{n} dni", notify: "Powiadomienie o czasie modlitwy", before: "Przypomnienie wcześniej", before_none: "Brak",
       place: "Miejsce", place_note: "Czasy liczone są dla miejsca z sekcji Lokalizacja.", events: "Dni w roku",
       on: "Włączone", off: "Wyłączone", auto_of: "{name} (według kraju)", by_cc: "Według kraju", russia: "Muzułmanie Rosji (Moskwa)", russia16: "Rosja, Fadżr 16°", tatarstan: "Muzułmanie Tatarstanu", kazakhstan: "Muzułmanie Kazachstanu", uzbekistan: "Uzbekistan (15°)",
@@ -197,6 +208,7 @@
       hanafi: "Hanafijský", high: "Vysoké zeměpisné šířky", high_auto: "Automaticky", high_middle: "Polovina noci",
       high_seventh: "Sedmina noci", high_angle: "Úhel soumraku", adj_head: "Přizpůsobit vaší mešitě",
       adj_sub: "Vlevo a vpravo mění o minutu.", min: "{n} min", hijri_adj: "Oprava data hidžry",
+      size: "Velikost karty", size_normal: "Normální", size_large: "Velká",
       days: "{n} dní", notify: "Upozornění v čas modlitby", before: "Připomenutí předem", before_none: "Žádné",
       place: "Místo", place_note: "Časy se počítají pro místo z části Poloha.", events: "Dny v roce",
       on: "Zapnuto", off: "Vypnuto", auto_of: "{name} (podle země)", by_cc: "Podle země", russia: "Muslimové Ruska (Moskva)", russia16: "Rusko, Fadžr 16°", tatarstan: "Muslimové Tatarstánu", kazakhstan: "Muslimové Kazachstánu", uzbekistan: "Uzbekistán (15°)",
@@ -212,6 +224,7 @@
       hanafi: "Hanafi", high: "Latitudes altas", high_auto: "Automático", high_middle: "Meio da noite",
       high_seventh: "Um sétimo da noite", high_angle: "Ângulo do crepúsculo", adj_head: "Ajustar à sua mesquita",
       adj_sub: "Esquerda e direita mudam um minuto.", min: "{n} min", hijri_adj: "Correção da data da Hégira",
+      size: "Tamanho do cartão", size_normal: "Normal", size_large: "Grande",
       days: "{n} dias", notify: "Aviso na hora da oração", before: "Lembrete antes", before_none: "Nenhum",
       place: "Lugar", place_note: "Os horários são calculados para o lugar da seção Local.", events: "Dias do ano",
       on: "Ligado", off: "Desligado", auto_of: "{name} (conforme o país)", by_cc: "Conforme o país", russia: "Muçulmanos da Rússia (Moscou)", russia16: "Rússia, Fajr 16°", tatarstan: "Muçulmanos do Tartaristão", kazakhstan: "Muçulmanos do Cazaquistão", uzbekistan: "Uzbequistão (15°)",
@@ -227,6 +240,7 @@
       hanafi: "Hanefijski", high: "Velike geografske širine", high_auto: "Automatski", high_middle: "Sredina noći",
       high_seventh: "Sedmina noći", high_angle: "Ugao sumraka", adj_head: "Uskladi sa svojom džamijom",
       adj_sub: "Levo i desno menjaju za minut.", min: "{n} min", hijri_adj: "Ispravka hidžretskog datuma",
+      size: "Veličina kartice", size_normal: "Normalna", size_large: "Velika",
       days: "{n} dana", notify: "Obaveštenje u vreme namaza", before: "Podsetnik ranije", before_none: "Bez",
       place: "Mesto", place_note: "Vremena se računaju za mesto iz odeljka Lokacija.", events: "Dani u godini",
       on: "Uključeno", off: "Isključeno", auto_of: "{name} (po zemlji)", by_cc: "Po zemlji", russia: "Muslimani Rusije (Moskva)", russia16: "Rusija, sabah 16°", tatarstan: "Muslimani Tatarstana", kazakhstan: "Muslimani Kazahstana", uzbekistan: "Uzbekistan (15°)",
@@ -285,7 +299,7 @@
   }
   var HIGH = ["auto", "middle", "seventh", "angle"];
   var BEFORE = [0, 5, 10, 15, 20, 30];
-  var DEFAULTS = { high: "auto", adj: {}, hijri_adj: 0, notify: true, before: 10, over: true, show: true, azkar: true, asma: true };
+  var DEFAULTS = { high: "auto", adj: {}, hijri_adj: 0, notify: true, before: 10, over: true, show: true, size: "normal", azkar: true, asma: true };
 
   function lang() { var l = window.I18N ? window.I18N.lang() : "en"; return l === "es-MX" ? "es" : l; }
   function tx(key, vars) {
@@ -322,6 +336,7 @@
     out.method = out.auto ? own.method : p.method;
     out.madhab = p.madhab === "hanafi" || p.madhab === "shafi" ? p.madhab : own.madhab;
     if (HIGH.indexOf(out.high) < 0) out.high = "auto";
+    out.size = out.size === "large" ? "large" : "normal";
     out.adj = out.adj && typeof out.adj === "object" ? out.adj : {};
     out.hijri_adj = Math.max(-2, Math.min(2, Math.round(+out.hijri_adj || 0)));
     if (BEFORE.indexOf(out.before) < 0) out.before = DEFAULTS.before;
@@ -518,7 +533,12 @@
   }
   function asmaText(n) {
     if (!n) return "";
-    return lang() === "ru" ? n[1] + " — " + n[3] : n[2];
+    return lang() === "ru" ? plainName(n[1]) + " — " + n[3] : n[2];
+  }
+  // The Encyclopedia spells the Names for scholars, with marks for length and for each Arabic letter. On a TV they stand
+  // as people write them in Russian: ат-Тавваб, аль-Фатир, ар-Рахман. The marks also needed a second font.
+  function plainName(s) {
+    try { return s.normalize("NFD").replace(/([АаУу])\u0306/g, "$1").replace(/[\u0304\u030c\u0323\u032e\u0331]/g, "").normalize("NFC"); } catch (e) { return s; }
   }
   function asmaOfDay(ST, place, now) {
     var c = settings(ST);
@@ -539,8 +559,16 @@
       return '<li class="' + cls + '"><span class="pr-n">' + esc(name(k)) + '</span><span class="pr-t">' + esc(fmt(s.today[k], place, clock24)) + "</span></li>";
     }).join("");
     var ex = extras(s, place, now).map(function (x) { return '<div class="pr-x">' + esc(x) + "</div>"; }).join("");
-    return '<div class="pr-card"><div class="pr-head"><span class="pr-hijri">' + esc(hijriText(now, s.c, place)) + '</span><span class="pr-next">' +
-      esc(nx) + '</span></div><ul class="pr-list">' + rows + "</ul>" + ex + "</div>";
+    // large: for reading from the sofa, with the city it is worked out for and how much of the wait is behind
+    var big = s.c.size === "large", from = 0;
+    if (big) {
+      KEYS.forEach(function (k) { if (s.today[k] <= now) from = Math.max(from, s.today[k].getTime()); });
+      if (!from) { var y = timesFor(s.c, place, new Date(now.getTime() - 864e5)); from = y ? y.isha.getTime() : now.getTime(); }
+    }
+    var part = big ? Math.max(0, Math.min(100, Math.round((now - from) / (s.next.at - from) * 100))) : 0;
+    return '<div class="pr-card' + (big ? " big" : "") + '"><div class="pr-head"><span class="pr-hijri">' + esc(hijriText(now, s.c, place)) + '</span><span class="pr-next">' +
+      esc(nx) + "</span>" + (big ? '<span class="pr-bar"><i style="width:' + part + '%"></i></span>' : "") + '</div><ul class="pr-list">' + rows + "</ul>" + ex +
+      (big && place && place.place ? '<div class="pr-city">' + esc(place.place) + "</div>" : "") + "</div>";
   }
 
   // The day's six times with their names, for the welcome (welcome.js), and the method's name.
@@ -604,6 +632,7 @@
     var out = [
       ctx.info("pr-place", tx("place"), ctx.place && ctx.place.place ? ctx.place.place : "—", tx("place_note")),
       { kind: "toggle", key: "pr-show", label: tx("show"), value: onoff(c.show), act: function () { set("show", !c.show); } },
+      { kind: "cycle", key: "pr-size", label: tx("size"), value: tx("size_" + c.size), act: function () { set("size", c.size === "large" ? "normal" : "large"); } },
       { kind: "cycle", key: "pr-method", label: tx("method"), value: methodText(c),
         adjust: function (d) { set("method", step(mIds, c.auto ? "" : c.method, d)); }, act: function () { set("method", step(mIds, c.auto ? "" : c.method, 1)); } },
       { kind: "cycle", key: "pr-madhab", label: tx("madhab"), sub: tx("madhab_sub"), value: tx(c.madhab),
@@ -640,6 +669,6 @@
   window.HalalPrayer = {
     settings: settings, state: state, timesFor: timesFor, cardHTML: cardHTML, lineText: lineText,
     due: due, rows: rows, schedule: schedule, title: function () { return tx("sec"); }, hijriText: hijriText, names: NAMES, table: table, byCountry: function () { return tx("by_cc"); }, methodName: function (c) { return methodLabel(c.method); },
-    asmaOfDay: asmaOfDay
+    asmaOfDay: asmaOfDay, plainName: plainName
   };
 })();

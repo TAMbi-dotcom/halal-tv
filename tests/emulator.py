@@ -207,17 +207,43 @@ def note_over_app(d):
         code = next((re.sub(r"\D", "", t) for t in d.texts() if re.fullmatch(r"\d{3}\s?\d{3}", t.strip())), ""); check("the code for a phone is on the TV", len(code) == 6, d.texts()[:8])
         token = call("/api/pair", {"pin": code, "name": "Test"})["token"]
         check("the phone remote answers", call("/api/now", token=token).get("ok") is not False)
+        remote_pictures(token)
         now = int(d.sh("date +%s")) * 1000
         call("/api/prayer", {"items": [{"at": now + 6000, "text": "Asr, 15:33"}]}, token)
-        d.sh("am start -a android.settings.SETTINGS", ok=False); say("over", d.front())
-        first, seen = None, 0                                                 # it looks every 15 seconds, and the line stays for ten
+        for app in ("com.google.android.youtube.tv", "com.android.traceur"):      # not Settings: from Android 12 on it hides what other apps draw over it
+            if "events injected: 1" in d.sh(f"monkey -p {app} 1", ok=False).lower(): break
+        say("over", d.front()); import io; from PIL import Image
+        seen = 0                                                                 # the app looks every 15 seconds, and the line stays for ten
         for i in range(34):
-            png = d.adb("exec-out", "screencap", "-p", binary=True); first = first or png
-            if png != first and len(png) > 1000: seen += 1; (OUT / f"11-note-{seen}.png").write_bytes(png)
-            time.sleep(0.5)
-        check("a prayer line shows over another app", seen >= 3, f"in {seen} pictures of 34")
+            png = d.adb("exec-out", "screencap", "-p", binary=True)
+            try: corner = Image.open(io.BytesIO(png)).convert("RGB").crop((1200, 0, 1920, 260))
+            except Exception: continue
+            gold = sum(1 for r, g, b in corner.getdata() if abs(r - 236) < 14 and abs(g - 201) < 14 and abs(b - 128) < 20)
+            if gold > 60: seen += 1; (OUT / f"11-note-{seen}.png").write_bytes(png)
+            time.sleep(0.4)
+        check("a prayer line shows over another app", seen >= 5, f"in {seen} pictures of 34")
     except Exception as e: check("pairing and the prayer note", False, repr(e))
     d.sh("input keyevent KEYCODE_HOME"); time.sleep(3)
+
+
+def remote_pictures(token):
+    """The phone remote and the setup page as a phone shows them, served by the TV itself. Only where Playwright is installed."""
+    try: from playwright.sync_api import sync_playwright
+    except ImportError: say("no Playwright: no pictures of the phone remote"); return
+    errors = []
+    with sync_playwright() as p:
+        b = p.chromium.launch(channel="chrome")
+        for lang in ("ru-RU", "ar-SA", "en-GB"):
+            cx = b.new_context(viewport={"width": 393, "height": 852}, device_scale_factor=2, locale=lang, has_touch=True, is_mobile=True, color_scheme="dark")
+            cx.add_init_script("try { localStorage.setItem('couchtv.token', %r) } catch (e) {}" % token)
+            pg = cx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)[:200])); n = lang[:2]
+            pg.goto("http://127.0.0.1:15400/"); pg.wait_for_timeout(5000); pg.screenshot(path=str(OUT / f"30-remote-{n}.png"))
+            tabs = pg.locator("nav.tabs button")
+            if tabs.count() > 1: tabs.nth(1).click(); pg.wait_for_timeout(3000); pg.screenshot(path=str(OUT / f"31-watch-{n}.png"))
+            pg.goto("http://127.0.0.1:15400/setup"); pg.wait_for_timeout(3000); pg.screenshot(path=str(OUT / f"32-setup-{n}.png"), full_page=True)
+            cx.close()
+        b.close()
+    check("no error in the phone's pages", not errors, "; ".join(errors[:3]))
 
 
 # Runs on the TV by itself, with no computer attached: presses the buttons of Android's question about debugging, and keeps pictures.
@@ -250,10 +276,13 @@ def phone(api, kind, apk):
     ph.shot("01-looking"); check("on a phone the app opens its phone screen", "PhoneActivity" in ph.front(), ph.front())
     ph.texts(); time.sleep(8); ph.shot("02-found"); say("texts", ph.texts()[:20])
     check("it finds the TV", ph.tap(r"^(install|установить)$")); time.sleep(4); ph.shot("03-installing"); say("texts", ph.texts()[:14])
-    for i in range(36):
-        time.sleep(5); t = ph.texts()
-        if any(re.search(r"done!|all done|on the tv\.|did not work", x, re.I) for x in t): break
-        if i in (3, 8): ph.shot(f"04-step-{i}")
+    again = 0
+    for i in range(48):
+        time.sleep(5); t = " | ".join(ph.texts())
+        if re.search(r"done!", t, re.I): break
+        if re.search(r"did not work", t, re.I):                              # the emulator lets go of its own computer slowly: once more, as the page says
+            if again == 3: break
+            again += 1; ph.shot(f"04-again-{again}"); say("again:", t[:300]); time.sleep(8); ph.tap(r"^try again$")
     time.sleep(2); ph.shot("05-done"); say("texts", ph.texts()[:20])
     subprocess.run([ADB, "kill-server"], env=ph.env); time.sleep(2); subprocess.run([ADB, "start-server"]); time.sleep(6); ph.env, ph.name = None, "emulator-5556"
     say("on the TV meanwhile:", box.sh("cat /data/local/tmp/steps.txt", ok=False)[-3500:])

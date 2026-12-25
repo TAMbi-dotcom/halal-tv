@@ -98,8 +98,8 @@ remote, voice and Android's own parts are never switched off.
   and Serbian, Rowwad Translation Center. Polish and Czech show the English translation for now;
   suggestions of translations approved by scholars are welcome.
 - **Cities:** GeoNames (CC BY 4.0) through Open-Meteo's place search.
-- **The Beautiful Names of Allah:** the list, Russian transliteration, meanings and Quran references
-  from the Encyclopedia of the Quran, Quran Academy
+- **The Beautiful Names of Allah:** the list, Russian transliteration (shown without its scholarly marks),
+  meanings and Quran references from the Encyclopedia of the Quran, Quran Academy
   ([Имена Аллаха](https://ru.quranacademy.org/encyclopedia/article/Asma-Husna)). The meanings exist
   there in Russian only, so other languages show the Arabic Name and the verses.
 
@@ -212,8 +212,8 @@ couch-tv updates: [UPSTREAM.md](UPSTREAM.md). Who made what, and under which lic
   португальский — Хельми Наср; нидерландский и сербский — Rowwad Translation Center. Для
   польского и чешского пока показывается английский перевод: предложения переводов, одобренных учёными,
   приветствуются.
-- **Прекрасные имена Аллаха:** список, транслитерация, значения и ссылки на аяты — из «Энциклопедии
-  Корана» Академии Корана ([Имена Аллаха](https://ru.quranacademy.org/encyclopedia/article/Asma-Husna)).
+- **Прекрасные имена Аллаха:** список, транслитерация (на экране без научных значков), значения и ссылки
+  на аяты — из «Энциклопедии Корана» Академии Корана ([Имена Аллаха](https://ru.quranacademy.org/encyclopedia/article/Asma-Husna)).
   Значения там есть только на русском, поэтому на других языках показываются арабское Имя и аяты.
 
 ### Языки

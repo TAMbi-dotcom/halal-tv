@@ -53,6 +53,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: python3 -m pip install -q --break-system-packages playwright pillow   # with the runner's own Chrome: pictures of the phone remote
       - run: python3 tests/emulator.py ${{ matrix.mode }} ${{ matrix.api }} ${{ matrix.kind }} app-release.apk out
       - uses: actions/upload-artifact@v4
         if: always()

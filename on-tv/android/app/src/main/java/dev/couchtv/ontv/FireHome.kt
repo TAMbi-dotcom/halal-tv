@@ -304,7 +304,7 @@ object FireHome {
         bringForward()
     }
     private const val JUMP_GAP_MS = 1200L
-    private const val FRONT_CHECK_MS = 800L   // Android 10 and 11: how long to wait before checking the move worked
+    private const val FRONT_CHECK_MS = 800L   // Android 10 and 11: how long to wait before checking the start worked
     private val recheck = android.os.Handler(android.os.Looper.getMainLooper())
     private val again = Runnable { if (amazonHomeInFront) { Log.i(TAG, "Amazon's home still in front after the gap"); jump() } }
 
@@ -318,33 +318,56 @@ object FireHome {
      * Halal TV: every TV with Android 9 or older, not only a Fire TV, moves the task: the same 5 s apply there, and
      * the Home press is what brings this home forward on them (HomeKey.kt).
      *
-     * Android 10 (SDK 29), any TV, since issue #202: a Hisense Android TV 10 held the start for about 5 s
-     * after a Home press and the home never came back. Android 11 holds it too (4.5 to 4.8 s on its TV emulator).
-     * Android may quietly refuse the move there, so [FRONT_CHECK_MS] later we check the home is in front and
-     * start it normally if not. Android 12 and newer hold nothing back: a normal start.
+     * Android 10 and 11 hold a start for the same 5 s, and a moved task as well (issue #202, a Hisense; 4.5 to 5 s on the
+     * Android 11 TV emulator), but not one that the system makes for the app: startBySystem. [FRONT_CHECK_MS] later we
+     * look whether the home is in front and start it normally if not. Android 12 and newer hold nothing back.
      */
     fun bringForward() {
         val sdk = android.os.Build.VERSION.SDK_INT
         if (sdk >= 31) { App.openHome(fromWatch = true); return }
+        if (sdk >= 29) {
+            val asked = startBySystem()
+            if (!asked) App.openHome(fromWatch = true)
+            else recheck.postDelayed({
+                if (!HomeActivity.isInFront()) {
+                    Log.i(TAG, "the system did not start the home: starting it the plain way")
+                    App.openHome(fromWatch = true)
+                }
+            }, FRONT_CHECK_MS)
+            return
+        }
         val task = runCatching {
             App.instance.getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull {
                 it.taskInfo.topActivity?.className == HomeActivity::class.java.name
             }
         }.getOrNull()
         if (task != null && runCatching { task.moveToFront() }.isSuccess) {
-            Log.i(TAG, "Amazon's home came forward: moved the home's task to the front")
+            Log.i(TAG, "the TV's own home came forward: moved the home's task to the front")
             HomeActivity.home()
-            if (sdk >= 29) recheck.postDelayed({
-                if (!HomeActivity.isInFront()) {
-                    Log.i(TAG, "the move to front did not show the home: starting it")
-                    App.openHome(fromWatch = true)
-                }
-            }, FRONT_CHECK_MS)
         } else {
-            Log.i(TAG, "Amazon's home came forward: starting the home")
+            Log.i(TAG, "the TV's own home came forward: starting the home")
             App.openHome(fromWatch = true)
         }
     }
+
+    /**
+     * Hands Android a ready made "open the home" that the system itself carries out: ConnectivityManager sends one as soon as
+     * there is a network like the one asked for, which on a TV in use is at once. A start made by the system is not held
+     * after a Home press. The person has asked for this home on that button and allowed the app over others; the 5 s are
+     * there against apps nobody asked. False: this Android would not take it.
+     */
+    private fun startBySystem(): Boolean = runCatching {
+        val c = App.instance
+        val open = android.app.PendingIntent.getActivity(c, 7,
+            android.content.Intent(c, HomeActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(HomeActivity.FROM_WATCH, true),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val cm = c.getSystemService(android.net.ConnectivityManager::class.java)
+        if (cm.activeNetwork == null) return false
+        runCatching { cm.unregisterNetworkCallback(open) }   // the one from an earlier press
+        cm.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), open)
+        recheck.postDelayed({ runCatching { cm.unregisterNetworkCallback(open) } }, 3_000)   // or a network that comes back later would open it again
+        true
+    }.onFailure { Log.w(TAG, "start by the system: ${it.message}") }.getOrDefault(false)
 
     /** The home the system falls back to for everything that is not the Home key itself. Best-effort. */
     private fun guard() {

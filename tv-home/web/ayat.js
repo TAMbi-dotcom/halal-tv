@@ -38,7 +38,7 @@
     card.classList.add("asma");
     layer.querySelector(".ayat-ar").textContent = n[2];
     var trEl = layer.querySelector(".ayat-tr");
-    trEl.textContent = l === "ru" ? n[1] + " — " + n[3] : "";
+    trEl.textContent = l === "ru" ? (window.HalalPrayer && window.HalalPrayer.plainName ? window.HalalPrayer.plainName(n[1]) : n[1]) + " — " + n[3] : "";
     trEl.style.display = l === "ru" ? "" : "none";
     place(layer.querySelector(".ayat-ref"), l, l === "ar" ? esc(QURAN.ar) + " " : "", n[4]);
     var src = window.HALAL_NAMES_SRC || {};

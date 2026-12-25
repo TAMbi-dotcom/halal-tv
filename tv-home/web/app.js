@@ -2234,6 +2234,7 @@
       track.appendChild(el);
       shelfEls.push(el);
     });
+    fitPrayer();
   }
   function openCard(c) {
     if (!c || (!c.app && !c.url)) return;
@@ -3378,12 +3379,22 @@
     return rows;
   }
   var prayerShown = "", prayerSent = "", prayerSentHour = -1;
+  // The large card reaches down to the Keep watching row: where a card of the row lies under it (three shows, or Arabic, whose
+  // row starts on the right) it keeps the six times and leaves out the lines below them.
+  function fitPrayer() {
+    var card = $("prayer").querySelector(".pr-card.big");
+    if (!card) return;
+    card.classList.remove("tight");
+    var b = card.getBoundingClientRect();
+    if (shelfEls.some(function (el) { var r = el && el.getBoundingClientRect(); return !!r && r.width > 0 && r.right > b.left && r.left < b.right && r.top < b.bottom + 8; })) card.classList.add("tight");
+  }
   function renderPrayer(force) {
     var P = window.HalalPrayer, el = $("prayer");
     if (!P || !el) return;
     var now = new Date(), html = "";
     try { html = P.cardHTML(ST, WXCFG, now, CLOCK24); } catch (e) { html = ""; }
     if (force || html !== prayerShown) { el.innerHTML = html; prayerShown = html; }
+    fitPrayer();
     var line = "";
     try { line = P.lineText(ST, WXCFG, now, CLOCK24); } catch (e) {}
     var ip = $("idle-prayer"); if (ip) ip.textContent = line;
