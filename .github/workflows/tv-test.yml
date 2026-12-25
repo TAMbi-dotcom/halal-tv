@@ -28,8 +28,20 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
       - run: cd remote && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent
       - run: G="tv-home/android/gradlew -p on-tv/android --no-daemon -q assembleRelease"; $G || { sleep 90; $G; }
+      # The version people have, built with this computer's key too, so that the new one can be tried over it
+      - run: |
+          git fetch -q --depth 1 origin refs/tags/v0.1.0:refs/tags/v0.1.0 && git worktree add -q ../old v0.1.0
+          (cd ../old/remote && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent)
+          (cd ../old && G="tv-home/android/gradlew -p on-tv/android --no-daemon -q assembleRelease"; $G || { sleep 90; $G; })
+          cp ../old/on-tv/android/app/build/outputs/apk/release/app-release.apk old.apk
+          cp on-tv/android/app/build/outputs/apk/release/app-release.apk app-release.apk
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: on-tv/android/app/build/outputs/apk/release/app-release.apk, retention-days: 3 }
+        with:
+          name: apk
+          path: |
+            app-release.apk
+            old.apk
+          retention-days: 3
 
   run:
     needs: apk
@@ -55,6 +67,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - run: python3 -m pip install -q --break-system-packages playwright pillow   # with the runner's own Chrome: pictures of the phone remote
       - run: python3 tests/emulator.py ${{ matrix.mode }} ${{ matrix.api }} ${{ matrix.kind }} app-release.apk out
+        env: { OLD: "${{ matrix.api == 28 && matrix.mode == 'tv' && 'old.apk' || '' }}" }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "${{ matrix.mode }}-${{ matrix.api }}-${{ matrix.kind }}", path: out, retention-days: 7 }

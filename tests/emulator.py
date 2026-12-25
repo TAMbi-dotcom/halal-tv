@@ -8,7 +8,7 @@
 
 Needs ANDROID_HOME with the command line tools; downloads the system images it uses.
 """
-import json, os, pathlib, re, subprocess, sys, time, xml.etree.ElementTree as ET
+import json, os, pathlib, re, subprocess, sys, time, urllib.error, urllib.request, xml.etree.ElementTree as ET
 
 SDK = pathlib.Path(os.environ["ANDROID_HOME"])
 # one place for the virtual devices: with XDG_CONFIG_HOME set (GitHub's runners) avdmanager writes them elsewhere than the emulator looks
@@ -147,8 +147,39 @@ def home_press(d, from_app=None, name=""):
     return ok
 
 
+def call(path, data=None, token=""):
+    r = urllib.request.Request("http://127.0.0.1:15400" + path, None if data is None else json.dumps(data).encode(), {"content-type": "application/json", "cookie": "couchtv_token=" + token})
+    return json.loads(urllib.request.urlopen(r, timeout=10).read())
+
+
+def pair(d, name):
+    """Pairs like a phone: asks for the code, reads it off the TV and sends it back."""
+    d.adb("forward", "tcp:15400", "tcp:5400")
+    call("/api/pair/start", {}); time.sleep(4); d.shot(name)
+    code = next((re.sub(r"\D", "", t) for t in d.texts() if re.fullmatch(r"\d{3}\s?\d{3}", t.strip())), ""); check("the code for a phone is on the TV", len(code) == 6, d.texts()[:8])
+    return call("/api/pair", {"pin": code, "name": "Test"})["token"]
+
+
+def update(d, old, apk):
+    """Version 0.1.0 with a city chosen in it, then the new version over it: the settings stay and nobody is asked again."""
+    start = lambda s: (d.sh(f"monkey -p {PKG} -c android.intent.category.LEANBACK_LAUNCHER 1", ok=False), time.sleep(s))   # by its icon: 0.1.0 had other names inside
+    say("0.1.0:", d.adb("install", "-r", old, timeout=240).strip()[-80:]); start(25); d.shot("00-old")
+    try:
+        token = pair(d, "00-old-code")
+        call("/api/settings", {"settings": {"lang": "ru", "place": {"lat": 36.8969, "lon": 30.7133, "name": "Анталья", "timezone": "Europe/Istanbul", "country": "TR"}}}, token)
+        call("/api/home", {"on": True}, token); d.sh(f"am start -n {PKG}/{CLS}.HomeAlias"); time.sleep(20); d.shot("00-old-city")
+        said = d.adb("install", "-r", apk, timeout=240); check("the new version installs over 0.1.0", "Success" in said, said[-200:])
+        start(25); d.shot("00-updated"); seen = d.texts(); say("on the screen:", seen[:20])
+        check("after the update Halal TV opens and runs", d.front().startswith(PKG) and d.alive(), d.front())
+        kept = call("/api/settings", None, token).get("settings") or {}; check("the city and the paired phone stay", (kept.get("place") or {}).get("name") == "Анталья", str(kept)[:200])
+        home_press(d, name="00-updated-home")
+    except Exception as e: check("the update from 0.1.0", False, repr(e))
+    say("clean again:", d.adb("uninstall", PKG, ok=False).strip())
+
+
 def tv(api, kind, apk):
     d = Device(5554, api, kind)
+    if os.environ.get("OLD"): update(d, os.environ["OLD"], apk)
     say("homes:", re.sub(r"\s+", " ", d.sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME", ok=False)))
     say(d.adb("install", "-r", apk, timeout=240))
     d.adb("logcat", "-c", ok=False)
@@ -200,15 +231,8 @@ def tv(api, kind, apk):
 
 def note_over_app(d):
     """Pairs like a phone, then hands the app a prayer note for a few seconds from now while Settings is open."""
-    import urllib.error, urllib.request
-    d.adb("forward", "tcp:15400", "tcp:5400")
-    def call(path, data=None, token=""):
-        r = urllib.request.Request("http://127.0.0.1:15400" + path, None if data is None else json.dumps(data).encode(), {"content-type": "application/json", "cookie": "couchtv_token=" + token})
-        return json.loads(urllib.request.urlopen(r, timeout=10).read())
     try:
-        call("/api/pair/start", {}); time.sleep(4); d.shot("10-code")
-        code = next((re.sub(r"\D", "", t) for t in d.texts() if re.fullmatch(r"\d{3}\s?\d{3}", t.strip())), ""); check("the code for a phone is on the TV", len(code) == 6, d.texts()[:8])
-        token = call("/api/pair", {"pin": code, "name": "Test"})["token"]
+        token = pair(d, "10-code")
         check("the phone remote answers", call("/api/now", token=token).get("ok") is not False)
         d.sh(f"am start -n {PKG}/{CLS}.StartActivity"); time.sleep(4); a = d.adb("exec-out", "screencap", "-p", binary=True)
         call("/api/key", {"key": "down"}, token); call("/api/key", {"key": "right"}, token); time.sleep(1.5); b = d.adb("exec-out", "screencap", "-p", binary=True)
