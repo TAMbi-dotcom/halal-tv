@@ -994,12 +994,20 @@
     var near = function (r) { return r && r.width > 0 && r.bottom > b.top && r.top < b.bottom; };
     var q = $("quick").classList.contains("none") ? null : $("qbtns").getBoundingClientRect();
     var p = $("people").getBoundingClientRect();
+    var c = $("prayer").querySelector(".pr-card"); c = c && c.getBoundingClientRect();   // the large prayer card reaches up beside the date
+    if (near(c) && (!near(q) || c.left < q.left)) q = c;
     var leftBox = p, rightBox = q;   // the same sides in Arabic (app.css, "The top keeps its sides")
     var hitRight = near(rightBox) && b.right > rightBox.left - rem;
     var hitLeft = near(leftBox) && b.left < leftBox.right + rem;
     if (!hitRight && !hitLeft) return;
-    if (hitRight) d.style.right = (innerWidth - rightBox.left + 1.5 * rem) + "px";
-    if (hitLeft) d.style.left = (leftBox.right + 1.5 * rem) + "px";
+    // one side in the way: step aside by just as much as it takes, so the line stays over the clock (Halal TV)
+    var over = hitRight ? b.right - rightBox.left + 1.5 * rem : 0, under = hitLeft ? leftBox.right + 1.5 * rem - b.left : 0;
+    if (!hitLeft && !(near(leftBox) && b.left - over < leftBox.right + rem)) d.style.right = 2 * over + "px";
+    else if (!hitRight && !(near(rightBox) && b.right + under > rightBox.left - rem)) d.style.left = 2 * under + "px";
+    else {
+      if (rightBox) d.style.right = (innerWidth - rightBox.left + 1.5 * rem) + "px";
+      d.style.left = (leftBox.right + 1.5 * rem) + "px";
+    }
     if (d.scrollWidth > d.clientWidth + 1) d.classList.add("tight");
     if (d.scrollWidth > d.clientWidth + 1) d.classList.add("tighter");
   }
@@ -3407,7 +3415,7 @@
     if (!P || !el) return;
     var now = new Date(), html = "";
     try { html = P.cardHTML(ST, WXCFG, now, CLOCK24); } catch (e) { html = ""; }
-    if (force || html !== prayerShown) { el.innerHTML = html; prayerShown = html; }
+    if (force || html !== prayerShown) { el.innerHTML = html; prayerShown = html; fitDate(); }
     fitPrayer();
     var line = "";
     try { line = P.lineText(ST, WXCFG, now, CLOCK24); } catch (e) {}
