@@ -444,6 +444,8 @@ html.still .tile.focus .face, html.still .tile.focus .face::after { animation: n
 .theme-night .app:not(.focus) .face img { filter: brightness(0.82); }
 .theme-night .app.focus { transform: scale(1.16) translateY(-0.625rem); }
 .theme-night .app.focus .face { box-shadow: 0 0 0 0.25rem #fff, 0 1.125rem 2.5rem rgba(0, 0, 0, 0.4); }
+/* the ring and shadow switch at once, as on the cards: animating them painted the icon again on every frame of a move (couch-tv) */
+.theme-night .app .face { transition: none; }
 .theme-night .app .face.tool { background: rgba(255, 255, 255, 0.14); }
 .theme-night .app .face.word { font-size: 1.125rem; padding: 0 0.5rem; background: #2a2a30; }
 .theme-night .app .label { top: calc(100% + 0.75rem); }
@@ -1085,6 +1087,36 @@ html.lighter .gear-pop, html.lighter .app-pop, html.lighter .people-pop, html.li
 html.lighter.theme-night .people, html.lighter.theme-night .qbtn:not(.focus), html.lighter.theme-night .grid, html.lighter.theme-night .ncard:not(.focus),
 html.lighter.theme-night .hint.on { background: rgba(30, 20, 28, 0.62); box-shadow: inset 0 0 0 0.0625rem rgba(255, 210, 220, 0.16); }
 html.lighter.glass { --glass-edge: inset 0 0 0 0.0625rem rgba(255, 255, 255, 0.26); }
+/* The settings list steps straight to its new place and the focus moves at once: the smooth scroll drew the whole faded
+   (masked) list again on every frame, and a 200 ms fade left the last row lit under the new one (couch-tv). */
+html.lighter .set-rows { scroll-behavior: auto; -webkit-mask-image: none; mask-image: none; }
+/* its edges still fade, under two small strips that stay where they are: only the rows between them are drawn again */
+html.lighter .set-rows::before, html.lighter .set-rows::after { content: ""; flex: none; position: sticky; z-index: 3; pointer-events: none; }
+html.lighter .set-rows::before { top: -1rem; height: 1.25rem; margin: -1rem -1.75rem -0.75rem; background: linear-gradient(180deg, #0a080c 30%, rgba(10, 8, 12, 0)); }
+html.lighter .set-rows::after { bottom: -3rem; height: 3rem; margin: -0.5rem -1.75rem -3rem; background: linear-gradient(0deg, #0a080c 10%, rgba(10, 8, 12, 0)); }
+html.lighter.no-flex-gap .set-rows::before { margin-bottom: -0.25rem; }
+html.lighter.no-flex-gap .set-rows::after { margin-top: 0; }
+html.lighter .srow, html.lighter .ssec, html.lighter .grow { transition: none; }
+/* A move along the dock is one picture and one slide: the light on the face does not play in this look, so it is not
+   drawn at all, and the name comes at once. Fading the two painted the dock again on every frame (Halal TV). */
+html.lighter .face::after { display: none; }
+html.lighter .app .label, html.lighter .caption { transition: none; }
+/* The filters this look still had (couch-tv, a Fire TV Cube): the night dim is one dark sheet over the scene, the dark
+   foot of the screen is painted into the scene instead of laid over it, the clock casts no shadow, and an app that is not
+   in focus is a little see-through instead of darker. */
+html.lighter .night .scene .sbg, html.lighter .night .scene .fg, html.lighter .night .scene .gclock, html.lighter .night .scene .svid,
+html.lighter .s-night .sbg, html.lighter .s-night .fg, html.lighter .gclock, html.lighter .s-water .gclock, html.lighter .s-dawn .gclock,
+html.lighter .s-night .gclock .fill, html.lighter .s-water .gclock.under .fill, html.lighter .clock-liquid.night .scene .gclock { filter: none; }
+html.lighter .night .scene.ready::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.28); pointer-events: none; }
+html.lighter.theme-night:not(.theme-oled):not(.has-video) .scrim { display: none; }
+html.lighter.theme-night:not(.theme-oled):not(.has-video) .scene.ready::before {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 4; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.5) 100%);
+}
+html.lighter .s-water .gclock.under { filter: none; opacity: 0.6; }
+html.lighter .s-fog .gclock .fill { filter: none; background-image: none !important; color: rgba(22, 32, 29, 0.78); -webkit-text-fill-color: rgba(22, 32, 29, 0.78); }
+html.lighter .gclock .sheen { display: none; }
+html.lighter.theme-night .app:not(.focus) .face img { filter: none; opacity: 0.85; }
 
 /* webOS: LG's pointer is shown over the home (elsewhere the home is arrows only) */
 html.has-pointer body { cursor: default; }

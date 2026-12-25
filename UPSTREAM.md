@@ -17,6 +17,20 @@ git apply --3way /tmp/upstream.patch                              # resolve conf
 
 Then update "Imported at" above to the new upstream commit.
 
+## Brought over by hand since the import
+
+Single fixes taken before the next full merge, so that they are not looked for twice:
+
+- Drawing: the glint moved by a transform, the sway that waits for the remote to rest, the dock icon's ring
+  that switches at once, and Lighter home without filters, masks and the full-screen scrim (couch-tv #503 and
+  the pull requests before it, `docs/PERFORMANCE.md` there).
+- The on-TV app: the page is built again when Android ends its renderer (`onRenderProcessGone`), and drawn again
+  when the screen comes on.
+
+Of our own, and worth offering to couch-tv: `HomeKey.kt` (the Home button with no permission up to Android 9),
+`FireHome.startBySystem` (Home at once on Android 10 and 11), the phone that installs the TV app
+(`PhoneActivity`, `TvInstall`), and `tests/emulator.py`.
+
 ## Where Halal TV touches couch-tv's own files
 
 Kept small on purpose, so merges stay easy:

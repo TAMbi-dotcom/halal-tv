@@ -656,11 +656,10 @@
         adjust: function (d) { put(v + d); }, act: function () { put(v >= 30 ? -30 : v + 1); } });
     });
     out.push(ctx.head(tx("events")));
-    var days = eventDays(c, ctx.place, new Date());
-    EVENTS.forEach(function (e, i) {
-      var hit = days.filter(function (x) { return x.i === i; })[0], when = "";
-      if (hit) try { when = fmtr(locale(), { day: "numeric", month: "long", year: "numeric", timeZone: tzOf(ctx.place) }).format(hit.at); } catch (er) { when = hit.at.toDateString(); }
-      out.push(ctx.info("pr-ev-" + i, evName(e), when));
+    eventDays(c, ctx.place, new Date()).forEach(function (x) {   // the next one first
+      var when = x.at.toDateString();
+      try { when = fmtr(locale(), { day: "numeric", month: "long", year: "numeric", timeZone: tzOf(ctx.place) }).format(x.at); } catch (er) { /* an engine without this time zone */ }
+      out.push(ctx.info("pr-ev-" + x.i, evName(x.e), when));
     });
     out.push(ctx.info("pr-ev-note", tx("event_note")));
     return out;

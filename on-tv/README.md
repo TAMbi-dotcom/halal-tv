@@ -8,11 +8,17 @@ app's id is `org.halaltv.tv`; its code keeps couch-tv's package name, `dev.couch
 - **On a phone** (`PhoneActivity`): finds the TVs on the Wi-Fi and installs the same file on one, over the
   TV's USB debugging or by handing the file to the TV's Downloader or browser at `<phone>:8080`.
 - **On a TV** (`HomeActivity`): the home. The first start is the welcome (`tv-home/web/welcome.js`).
-- **The Home button.** Android TV 10 and newer ask with their own screen, older ones at the next Home
-  press. Where the button opens the maker's own home by name (Google TV, some others), the app brings its
-  home back when it sees that one come forward (`FireHome.kt`): the person allows "Usage access" and
-  "Display over other apps" once. There is no accessibility service in the published file, because Google
+- **The Home button.** Where Android lets a person choose the home, the welcome asks with Android's own
+  screen. On most TVs with Google's home it does not: that home stands above every other one, and Android
+  opens it without a question. There the app hears the Home press itself (`HomeKey.kt`: Android tells every
+  running app that system windows close, with the reason "homekey") and brings its home forward again. Up to
+  Android 9 this needs no permission at all; from Android 10 on it needs one switch, "Display over other
+  apps", which the welcome opens. "Usage access" (`FireHome.kt`) is only the second way, for boxes that do
+  not say that Home was pressed. There is no accessibility service in the published file, because Google
   Play Protect blocks downloaded apps that have one; `gradlew assembleWatch` builds a variant with it.
+- **Tried on emulators at every push** (`.github/workflows/tv-test.yml`, `tests/emulator.py`): Android TV 9
+  and 11, Google TV 14 (install, welcome, Home, a restart, a prayer line over another app, the phone remote)
+  and a phone that installs the file on a TV.
 
 ## The remote with no computer
 
@@ -30,7 +36,7 @@ the home button unless you switch that on.
 | Phone remote page | yes | yes | Served by the TV at `http://<tv-ip>:5400`. Same remote build as the computer bridge. |
 | Pairing a phone | not needed (home network only) | **required** | A 6 digit code on the TV, once per phone. Every call needs the phone's token. |
 | Open an app | yes | yes | Plain Android intents, even without ADB. |
-| D-pad, back, home, playback keys | yes | yes, with ADB | Through the TV's own ADB (see below). Home works without ADB. |
+| D-pad, back, home, playback keys | yes | yes, with ADB | Through the TV's own ADB (see below). Without ADB: Home and the playback keys everywhere, the arrows, OK and Back on Halal TV's own screens. |
 | Volume | yes | yes | With ADB: key presses, so HDMI soundbars follow. Without ADB: the TV's own speaker only. |
 | Type into a search box | yes | yes, with ADB | |
 | Turn the TV off | yes | yes, with ADB | |

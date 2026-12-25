@@ -56,7 +56,10 @@ class Device:
     def boot(self):
         for _ in range(150):
             if self.proc.poll() is not None: raise SystemExit("the emulator stopped: " + (OUT / f"emulator-{self.port}.log").read_text()[-2000:])
-            if self.adb("shell", "getprop sys.boot_completed", ok=False, timeout=30).strip() == "1": break
+            said = self.adb("shell", "getprop sys.boot_completed", ok=False, timeout=30).strip()
+            if said == "1": break
+            # now and then the emulator starts before adb has made its key and then never lets it in: ask again as a new adb
+            if "unauthorized" in said and _ % 20 == 19: subprocess.run([ADB, "kill-server"], env=self.env, capture_output=True, timeout=30)
             time.sleep(3)
         else: raise SystemExit("no boot")
         time.sleep(12)

@@ -3505,7 +3505,7 @@
           checked: !!(ST.place && ST.place.lat === p.lat && ST.place.lon === p.lon), act: function () { choosePlace(p); } });
       });
     }
-    if (ST.place) {
+    if (ST.place && !ON_TV) {   // the app on the TV has no place of its own to go back to: a mosque's times never jump to another city by themselves
       rows.push({ kind: "action", key: "loc-reset", label: t("loc_reset"), act: function () {
         delete ST.place;
         WXCFG = CFG.weather || WX_DEFAULT;
@@ -4355,7 +4355,7 @@
     return rows;
   }
 
-  // Back to config.json for everything but the people and the apps (which have their own lists).
+  // Back to the start for everything but the people and the apps (which have their own lists).
   function resetSettings() {
     (Array.isArray(ST.photos) ? ST.photos : []).forEach(function (p) {
       if (p.file) try { if (TV && TV.removePhoto) TV.removePhoto(p.file); } catch (e) {}
@@ -4366,6 +4366,9 @@
     saveSettings();
     staticText();
     SET.msg = t("reset_done");
+    // the city went too, and prayer times for another one would be wrong without a word: the welcome asks for it again
+    var tv = TV || window.MOCK_TVOS;
+    if (tv && tv.facts && !kidsOn() && HOME.welcome !== false) { keep("tvhome.welcome", { at: Date.now() }); openWelcome(); }
   }
 
   // ---- typing a place, a name or a photo address ----
@@ -4563,6 +4566,8 @@
     var f = box.querySelector(".srow.focus");
     if (!f) { box.scrollTop = 0; return; }
     var top = f.offsetTop, bottom = top + f.offsetHeight, view = box.clientHeight, edge = view / 4;
+    // lines to read under the last row (the year's events, a source): the last press shows them, as no row leads there (Halal TV)
+    if (SET.col === "rows" && stepRow(rows, SET.ri, 1) === SET.ri && SET.ri < rows.length - 1) { box.scrollTop = Math.min(top - f.offsetHeight / 2, box.scrollHeight - view); return; }
     if (top - edge < box.scrollTop) box.scrollTop = Math.max(0, top - edge);
     else if (bottom + edge > box.scrollTop + view) box.scrollTop = bottom + edge - view;
   }
