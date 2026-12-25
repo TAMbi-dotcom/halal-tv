@@ -39,6 +39,10 @@ class Device:
         say("image", image)
         subprocess.run([tool("sdkmanager"), image, "emulator", "platform-tools"], input="y\n" * 20, text=True, stdout=subprocess.DEVNULL, check=True)
         subprocess.run([tool("avdmanager"), "create", "avd", "--force", "-n", avd, "-k", image, "-d", profile], input="no\n", text=True, stdout=subprocess.DEVNULL, check=True)
+        # the emulator takes adb's key into the TV as it starts: make the key first, or the TV never lets adb in
+        key = pathlib.Path.home() / ".android" / "adbkey"
+        if not key.exists(): key.parent.mkdir(exist_ok=True); subprocess.run([ADB, "keygen", str(key)], capture_output=True, timeout=30)
+        subprocess.run([ADB, "start-server"], env=self.env, capture_output=True, timeout=60)
         self.log = open(OUT / f"emulator-{port}.log", "w")
         self.proc = subprocess.Popen([str(SDK / "emulator/emulator"), "-avd", avd, "-port", str(port), "-no-window", "-gpu", "swiftshader_indirect",
                                       "-no-audio", "-no-boot-anim", "-no-snapshot", "-memory", "2048", "-cores", "2", "-timezone", "Europe/Moscow"], stdout=self.log, stderr=self.log)
@@ -56,10 +60,7 @@ class Device:
     def boot(self):
         for _ in range(150):
             if self.proc.poll() is not None: raise SystemExit("the emulator stopped: " + (OUT / f"emulator-{self.port}.log").read_text()[-2000:])
-            said = self.adb("shell", "getprop sys.boot_completed", ok=False, timeout=30).strip()
-            if said == "1": break
-            # now and then the emulator starts before adb has made its key and then never lets it in: ask again as a new adb
-            if "unauthorized" in said and _ % 20 == 19: subprocess.run([ADB, "kill-server"], env=self.env, capture_output=True, timeout=30)
+            if self.adb("shell", "getprop sys.boot_completed", ok=False, timeout=30).strip() == "1": break
             time.sleep(3)
         else: raise SystemExit("no boot")
         time.sleep(12)
