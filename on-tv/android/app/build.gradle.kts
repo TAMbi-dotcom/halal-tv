@@ -10,8 +10,8 @@ android {
         applicationId = "org.halaltv.tv"   // Halal TV's own id (the code keeps couch-tv's namespace)
         minSdk = 23          // Android 6.0. Wireless debugging pairing needs Android 11+ on the TV.
         targetSdk = 34
-        versionCode = 20          // Halal TV 0.2.0 (0.1.0 was 13)
-        versionName = "0.2.0"
+        versionCode = 30          // Halal TV 0.3.0 (0.2.0 was 20, 0.1.0 was 13)
+        versionName = "0.3.0"
         // Whose GitHub releases Home settings, Updates offers: -PupdateRepo=owner/name for a fork with
         // releases of its own, -PupdateRepo= (empty) for none. Update.kt checks the format.
         val updateRepo = (project.findProperty("updateRepo") as String? ?: "TAMbi-dotcom/halal-tv").trim()

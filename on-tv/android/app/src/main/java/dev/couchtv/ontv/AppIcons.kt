@@ -18,15 +18,25 @@ object AppIcons {
     private val pm get() = App.instance.packageManager
 
     fun clear() = kept.clear()
+    fun forget(pkg: String) { kept.remove(pkg) }
 
     fun png(pkg: String): ByteArray? {
         kept[pkg]?.let { return it }
-        val ri = Tv.tvLaunchables().firstOrNull { it.activityInfo.packageName == pkg }
+        val ri = AppList.of(pkg)?.info
         val d = ri?.let { sharp(pkg, it.activityInfo.iconResource) }
             ?: try { sharp(pkg, pm.getApplicationInfo(pkg, 0).icon) ?: pm.getApplicationIcon(pkg) } catch (e: Exception) { return null }
         val n = 256
         val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-        d.setBounds(0, 0, n, n); d.draw(Canvas(bmp))
+        // A non-square icon (a wide wordmark) keeps its shape: fit it inside the square, centred (couch-tv #181). Android 7.1
+        // and older have no AdaptiveIconDrawable class: an unguarded `is` there ends the app (couch-tv #315).
+        val iw = d.intrinsicWidth; val ih = d.intrinsicHeight
+        val adaptive = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && d is android.graphics.drawable.AdaptiveIconDrawable
+        if (!adaptive && iw > 0 && ih > 0 && iw != ih) {
+            val w = if (iw > ih) n else (n * iw / ih).coerceAtLeast(1)
+            val h = if (ih > iw) n else (n * ih / iw).coerceAtLeast(1)
+            d.setBounds((n - w) / 2, (n - h) / 2, (n + w) / 2, (n + h) / 2)
+        } else d.setBounds(0, 0, n, n)
+        d.draw(Canvas(bmp))
         val bytes = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it); bmp.recycle() }.toByteArray()
         kept[pkg] = bytes
         return bytes

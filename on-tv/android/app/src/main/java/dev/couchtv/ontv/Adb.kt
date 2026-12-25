@@ -78,7 +78,9 @@ object Adb {
 
     /**
      * Connect if not connected. interactive=true waits up to 2 minutes for someone to press "Allow" on
-     * the TV; background calls wait 8 s and never start a pairing. preferTls tries wireless
+     * the TV; background calls wait AdbPolicy.BACKGROUND_ALLOW_SECONDS (long enough to answer a box the TV raised:
+     * an 8 s wait dropped the connection before Allow, so Allow was ignored and the box came back) and never start a
+     * pairing, and after one unanswered box they leave plain 5555 alone until someone presses Connect. preferTls tries wireless
      * debugging first (used straight after pairing).
      */
     fun ensure(interactive: Boolean = false, preferTls: Boolean = false): Boolean = synchronized(lock) {
@@ -87,15 +89,18 @@ object Adb {
         closeQuietly()
         state = "connecting"
         lastError = null
+        if (interactive) Store.putBool(AdbPolicy.BG_UNANSWERED, false)
+        background = !interactive
         // Some Android 13+ Google TVs never show "Allow debugging?" for a new key on 5555 (seen on one
         // TV after its Google home was switched off), so do not make people wait 2 minutes there.
-        allowSeconds = if (!interactive) 8L else if (Build.VERSION.SDK_INT >= 33 && !Store.bool("adb_ok_tcp")) 45L else 120L
+        allowSeconds = AdbPolicy.allowSeconds(interactive, Build.VERSION.SDK_INT, Store.bool("adb_ok_tcp"))
         mgr.setTimeout(allowSeconds, TimeUnit.SECONDS)
         // Paired TVs use wireless debugging first. Plain 5555 is tried in the background only once it
         // has been allowed before, so a background retry never pops "Allow debugging?" over a show.
         val order = if (preferTls || paired) listOf("tls", "tcp") else listOf("tcp", "tls")
         for (r in order) {
-            val ok = if (r == "tcp") (interactive || Store.bool("adb_ok_tcp")) && tryTcp() else tryTls(interactive)
+            val ok = if (r == "tcp") AdbPolicy.mayTryTcp(interactive, Store.bool("adb_ok_tcp"), Store.bool(AdbPolicy.BG_UNANSWERED)) && tryTcp()
+                else tryTls(interactive)
             if (ok) return true
         }
         route = null
@@ -104,7 +109,8 @@ object Adb {
     }
 
     @Volatile var lastProbe: String? = null; private set
-    @Volatile private var allowSeconds = 8L
+    @Volatile private var allowSeconds = AdbPolicy.BACKGROUND_ALLOW_SECONDS
+    @Volatile private var background = true   // this ensure() is a background one (no one pressed Connect)
 
     /**
      * Plain ADB on port 5555: 127.0.0.1 first, then the TV's own network address (some adbd builds
@@ -127,6 +133,8 @@ object Adb {
                 continue
             }
             if (connectWatched(host, 5555, "tcp")) return true
+            // a background try whose box went unanswered: never raise a second box from the next address
+            if (background && Store.bool(AdbPolicy.BG_UNANSWERED)) break
         }
         if (fireBlocked) note(FIRE_BLOCKED)
         return false
@@ -150,9 +158,15 @@ object Adb {
             val ok = f.get(limitMs, TimeUnit.MILLISECONDS)
             Log.i(TAG, "$r $host:$port: library connect returned $ok after ${System.currentTimeMillis() - started} ms")
             if (ok) return onConnected(r)
-            note("$host:$port: no answer to \"Allow debugging?\" in time (or the TV refused)." +
+            if (r == "tcp" && background && AdbPolicy.ranOut(System.currentTimeMillis() - started, allowSeconds)) {
+                // The TV showed its box for a background check and nobody answered. Not again from the background (couch-tv: after
+                // an update the box came back again and again): the next one waits for Connect.
+                Store.putBool(AdbPolicy.BG_UNANSWERED, true)
+                note("No answer to \"Allow USB debugging?\". Press Connect to try again.")
+            } else note("$host:$port: no answer to \"Allow USB debugging?\" in time (or the TV refused)." +
                 if (Build.VERSION.SDK_INT >= 33) " On Android 13+ the TV may never ask: pair wireless debugging on the setup page instead." else " Press Connect again.")
         } catch (e: java.util.concurrent.TimeoutException) {
+            if (r == "tcp" && background) Store.putBool(AdbPolicy.BG_UNANSWERED, true)   // the box stood the whole wait
             note("$host:$port: library connect hung for ${limitMs / 1000} s, closed it")
             // getAdbConnection() waits on the lock the hung connect() holds, so reach the field directly
             runCatching {
@@ -231,6 +245,9 @@ object Adb {
                 lastError = null
                 mapOf("ok" to true, "paired_port" to p)
             }
+        } catch (e: javax.net.ssl.SSLHandshakeException) {
+            Log.w(TAG, "pair tls handshake", e)
+            mapOf("ok" to false, "error" to "The TV closed the pairing handshake. Make sure the pairing code dialog is still open and the port matches; if this TV has no Wireless debugging switch, enable USB debugging and run adb tcpip 5555 from a computer instead.")
         } catch (e: Exception) {
             Log.w(TAG, "pair", e)
             mapOf("ok" to false, "error" to "Pairing failed: ${e.javaClass.simpleName}: ${e.message}")
@@ -239,6 +256,7 @@ object Adb {
 
     private fun onConnected(r: String): Boolean {
         route = r; state = "connected"; lastError = null
+        Store.putBool(AdbPolicy.BG_UNANSWERED, false)
         Store.putBool("adb_ok_once", true)
         if (r == "tcp") Store.putBool("adb_ok_tcp", true)
         Log.i(TAG, "connected over $r")
@@ -345,13 +363,15 @@ object Adb {
 
     // A long-lived shell for key presses, so a press does not wait for a new stream and its output.
     @Volatile private var keyShell: Pair<AdbStream, OutputStream>? = null
+    // Two presses at once must not open two key shells: each one starts its own KeyPump, which then lives until ADB drops.
+    private val keyShellLock = Any()
 
     /** Fire and forget: writes a command into the persistent shell. */
     fun quick(cmd: String) {
         if (!connected && (!(everAllowed || paired) || !ensure())) throw IllegalStateException("ADB is not connected")
         for (attempt in 0..1) {
             try {
-                val ks = keyShell ?: openKeyShell()
+                val ks = keyShell ?: synchronized(keyShellLock) { keyShell ?: openKeyShell() }
                 ks.second.write((cmd + "\n").toByteArray())
                 ks.second.flush()
                 return
@@ -371,6 +391,14 @@ object Adb {
         val out = s.openOutputStream()
         // drain the shell's output so it never blocks
         io.execute { runCatching { s.openInputStream().use { val b = ByteArray(4096); while (it.read(b) >= 0) { } } }; if (keyShell?.first === s) keyShell = null }
+        // Start KeyPump once in this shell: it reads the same "input keyevent ..." lines and injects them
+        // without starting a new `input` process per press (over a second each on a 1 GB TV). If it cannot
+        // start or stops, the lines fall through to this shell and run as before.
+        runCatching {
+            val apk = ctx.applicationInfo.sourceDir.replace("'", "")
+            out.write("CLASSPATH='$apk' app_process /system/bin dev.couchtv.ontv.KeyPump\n".toByteArray())
+            out.flush()
+        }
         return (s to out).also { keyShell = it }
     }
 

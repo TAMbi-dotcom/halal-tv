@@ -26,6 +26,7 @@ export const LANGS = [
 const S = {};
 S.en = {
   err_need_debug: "In this app the arrows need USB debugging on the TV. Volume, Home and opening apps work without it.",
+  err_text_latin: "In other apps the phone can type only English letters, digits and plain signs. On Halal TV's own screens any language works.",
   // LG Developer Mode warnings, from the bridge (devmode warning_key / warning_vars)
   devmode_gone: 'couch-tv is no longer installed on the TV. Developer Mode probably ran out. Switch Developer Mode on again and ask Claude to reinstall couch-tv.',
   devmode_runs_out: 'Developer Mode runs out in {days} days, and then LG removes couch-tv. Turn the TV on for a minute so it can be renewed, or press Extend in the Developer Mode app on the TV.',
@@ -562,6 +563,7 @@ S.en = {
 
 S.es = {
   err_need_debug: "En esta app las flechas necesitan la depuración USB en el televisor. El volumen, Inicio y abrir apps funcionan sin ella.",
+  err_text_latin: "En otras apps el móvil solo puede escribir letras inglesas, cifras y signos sencillos. En las pantallas de Halal TV sirve cualquier idioma.",
   // LG Developer Mode warnings, from the bridge (devmode warning_key / warning_vars)
   devmode_gone: 'couch-tv ya no está instalado en el televisor. Seguramente se acabó Developer Mode. Vuelve a activar Developer Mode y pídele a Claude que reinstale couch-tv.',
   devmode_runs_out: 'Developer Mode se acaba en {days} días y entonces LG quita couch-tv. Enciende el televisor un minuto para que se renueve, o pulsa Extend en la app Developer Mode del televisor.',
@@ -731,6 +733,7 @@ S.es = {
 };
 
 S['es-MX'] = {
+  err_text_latin: "En otras apps el celular solo puede escribir letras del inglés, números y signos sencillos. En las pantallas de Halal TV sirve cualquier idioma.",
   // LG Developer Mode warnings, from the bridge (devmode warning_key / warning_vars)
   devmode_gone: 'couch-tv ya no está instalado en la TV. Seguramente se acabó Developer Mode. Vuelve a activar Developer Mode y pídele a Claude que reinstale couch-tv.',
   devmode_runs_out: 'Developer Mode se acaba en {days} días y entonces LG quita couch-tv. Prende la TV un minuto para que se renueve, o presiona Extend en la app Developer Mode de la TV.',
@@ -800,6 +803,7 @@ S['es-MX'] = {
 
 S.it = {
   err_need_debug: "In questa app le frecce richiedono il debug USB sulla TV. Volume, Home e apertura delle app funzionano anche senza.",
+  err_text_latin: "Nelle altre app il telefono può scrivere solo lettere inglesi, cifre e segni semplici. Nelle schermate di Halal TV va bene qualsiasi lingua.",
   kw_remove: 'Rimuovi {title} da Continua a guardare',
   kw_removed: '{title} rimosso da Continua a guardare.',
   // LG Developer Mode warnings, from the bridge (devmode warning_key / warning_vars)
@@ -972,6 +976,7 @@ S.it = {
 
 S.de = {
   err_need_debug: "In dieser App brauchen die Pfeile USB-Debugging am Fernseher. Lautstärke, Home und Apps öffnen geht auch ohne.",
+  err_text_latin: "In anderen Apps kann das Handy nur englische Buchstaben, Ziffern und einfache Zeichen tippen. Auf den Seiten von Halal TV geht jede Sprache.",
   // LG Developer Mode warnings, from the bridge (devmode warning_key / warning_vars)
   devmode_gone: 'couch-tv ist nicht mehr auf dem Fernseher installiert. Wahrscheinlich ist der Developer Mode abgelaufen. Schalte den Developer Mode wieder ein und bitte Claude, couch-tv neu zu installieren.',
   devmode_runs_out: 'Der Developer Mode läuft in {days} Tagen ab, dann entfernt LG couch-tv. Schalte den Fernseher für eine Minute ein, damit er verlängert wird, oder drücke Extend in der App Developer Mode auf dem Fernseher.',
@@ -1149,6 +1154,7 @@ S.de = {
 // Turkish. The words for the same things match the TV home's Turkish (tv-home/web/i18n.js).
 S.tr = {
   err_need_debug: "Bu uygulamada oklar için televizyonda USB hata ayıklama gerekir. Ses, ana ekran ve uygulama açma onsuz da çalışır.",
+  err_text_latin: "Diğer uygulamalarda telefon yalnızca İngilizce harf, rakam ve basit işaret yazabilir. Halal TV'nin kendi ekranlarında her dil olur.",
   // LG Developer Mode warnings, from the bridge (devmode warning_key / warning_vars)
   devmode_gone: 'couch-tv artık TV’de yüklü değil. Developer Mode’un süresi büyük olasılıkla doldu. Developer Mode’u yeniden aç ve Claude’dan couch-tv’yi yeniden yüklemesini iste.',
   devmode_runs_out: 'Developer Mode’un süresi {days} gün içinde doluyor, ardından LG couch-tv’yi kaldırır. Yenilenmesi için TV’yi bir dakikalığına aç ya da TV’deki Developer Mode uygulamasında Extend’e bas.',
@@ -1325,6 +1331,7 @@ S.tr = {
 
 S['sr-Latn-RS'] = {
   err_need_debug: "U ovoj aplikaciji strelicama treba USB otklanjanje grešaka na televizoru. Jačina zvuka, Početak i otvaranje aplikacija rade i bez toga.",
+  err_text_latin: "U drugim aplikacijama telefon može da kuca samo engleska slova, cifre i obične znakove. Na ekranima Halal TV-a radi svaki jezik.",
   // LG Developer Mode warnings, from the bridge (devmode warning_key / warning_vars)
   devmode_gone: 'couch-tv više nije instaliran na televizoru. Verovatno je istekao Developer Mode. Ponovo uključi Developer Mode i zatraži da se couch-tv ponovo instalira.',
   devmode_runs_out: 'Developer Mode ističe za {days} dana, nakon čega LG uklanja couch-tv. Uključi televizor na minut da bi se produžio ili pritisni Extend u aplikaciji Developer Mode na televizoru.',
@@ -1501,6 +1508,7 @@ S['sr-Latn-RS'] = {
 
 S.cs = {
   err_need_debug: "V této aplikaci potřebují šipky ladění USB v televizi. Hlasitost, Domů a spouštění aplikací fungují i bez něj.",
+  err_text_latin: "V jiných aplikacích umí telefon psát jen anglická písmena, číslice a jednoduché znaky. Na obrazovkách Halal TV funguje každý jazyk.",
   // LG Developer Mode warnings, from the bridge (devmode warning_key / warning_vars)
   devmode_gone: 'couch-tv už v televizi není nainstalovaný. Nejspíš vypršel Režim vývojáře. Zapněte Režim vývojáře znovu a požádejte Clauda, ať couch-tv přeinstaluje.',
   devmode_runs_out: 'Režim vývojáře vyprší za {days} dní a LG pak couch-tv odstraní. Zapněte televizi na minutu, aby se mohl prodloužit, nebo v aplikaci Developer Mode v televizi stiskněte Extend.',
@@ -1682,6 +1690,7 @@ S.cs = {
 // counted noun right after a number (Polish plurals change with it): "{n} min", "{n} s".
 S.pl = {
   err_need_debug: "W tej aplikacji strzałki wymagają debugowania USB w telewizorze. Głośność, Home i otwieranie aplikacji działają bez niego.",
+  err_text_latin: "W innych aplikacjach telefon może wpisywać tylko angielskie litery, cyfry i proste znaki. Na ekranach Halal TV działa każdy język.",
   // LG Developer Mode warnings, from the bridge (devmode warning_key / warning_vars)
   devmode_gone: 'couch-tv nie jest już zainstalowany na telewizorze. Prawdopodobnie wygasł Developer Mode. Włącz ponownie Developer Mode i poproś Claude’a o ponowną instalację couch-tv.',
   devmode_runs_out: 'Developer Mode wkrótce wygaśnie (pozostało dni: {days}), a wtedy LG usunie couch-tv. Włącz telewizor na minutę, żeby Developer Mode mógł się odnowić, albo naciśnij Extend w aplikacji Developer Mode na telewizorze.',
@@ -2219,6 +2228,7 @@ S.pl = {
 // Portuguese (Brazil), translated locally from en.
 S.pt = {
   err_need_debug: "Neste app as setas precisam da depuração USB na TV. Volume, Início e abrir apps funcionam sem ela.",
+  err_text_latin: "Em outros apps o celular só digita letras do inglês, números e sinais simples. Nas telas do Halal TV qualquer idioma funciona.",
   devmode_gone: 'O couch-tv não está mais instalado na TV. O Modo Desenvolvedor provavelmente expirou. Ligue o Modo Desenvolvedor de novo e peça para o Claude reinstalar o couch-tv.',
   devmode_runs_out: 'O Modo Desenvolvedor expira em {days} dias, e aí a LG remove o couch-tv. Ligue a TV por um minuto para ele se renovar, ou aperte Estender no app Modo Desenvolvedor da TV.',
   devmode_not_renewed_left: 'O Modo Desenvolvedor não é renovado há {days} dias ({left} dias restantes). Ele se renova na próxima vez que a TV for ligada.',
@@ -2391,6 +2401,7 @@ S.pt = {
 // Halal TV: Russian and Arabic (platform-specific bridge errors fall back to English)
 S.ru = {
   err_need_debug: "В этом приложении стрелкам нужна отладка по USB на телевизоре. Громкость, «Домой» и запуск приложений работают и без неё.",
+  err_text_latin: "В других приложениях с телефона печатаются только латинские буквы, цифры и простые знаки. На экранах самого Halal TV подходит любой язык.",
   devmode_gone: "Halal TV больше не установлен на телевизоре. Вероятно, истёк срок режима разработчика. Снова включите режим разработчика и попросите Claude переустановить Halal TV.",
   devmode_runs_out: "Режим разработчика закончится через {days} дн., и тогда LG удалит Halal TV. Включите телевизор на минуту, чтобы он продлился, или нажмите Extend в приложении Developer Mode на телевизоре.",
   devmode_not_renewed_left: "Режим разработчика не продлевался {days} дн. (осталось {left} дн.). Он продлится, когда телевизор включат в следующий раз.",
@@ -2740,6 +2751,7 @@ S.ru = {
 };
 S.ar = {
   err_need_debug: "في هذا التطبيق تحتاج الأسهم إلى تصحيح أخطاء USB على التلفاز. أما الصوت والشاشة الرئيسية وفتح التطبيقات فتعمل بدونه.",
+  err_text_latin: "في التطبيقات الأخرى يكتب الهاتف الأحرف الإنجليزية والأرقام والعلامات البسيطة فقط. أما في شاشات Halal TV نفسها فتصلح أي لغة.",
   devmode_gone: "لم يعد Halal TV مثبتًا على التلفاز. ربما انتهت مدة وضع المطوّر. فعّل وضع المطوّر مرة أخرى واطلب من Claude إعادة تثبيت Halal TV.",
   devmode_runs_out: "ينتهي وضع المطوّر بعد {days} أيام، وعندها تحذف LG تطبيق Halal TV. شغّل التلفاز دقيقة ليتجدد، أو اضغط Extend في تطبيق Developer Mode على التلفاز.",
   devmode_not_renewed_left: "لم يُجدَّد وضع المطوّر منذ {days} أيام (بقي {left} أيام). سيتجدد في المرة القادمة التي يُشغَّل فيها التلفاز.",

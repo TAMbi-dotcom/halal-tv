@@ -148,9 +148,22 @@ def home_press(d, from_app=None, name=""):
     return ok
 
 
-def call(path, data=None, token=""):
-    r = urllib.request.Request("http://127.0.0.1:15400" + path, None if data is None else json.dumps(data).encode(), {"content-type": "application/json", "cookie": "couchtv_token=" + token})
+def call(path, data=None, token="", **headers):
+    """One request as the phone's page sends it: the token in a header."""
+    h = {"content-type": "application/json", **({"authorization": "Bearer " + token} if token else {}), **headers}
+    r = urllib.request.Request("http://127.0.0.1:15400" + path, None if data is None else json.dumps(data).encode(), h)
     return json.loads(urllib.request.urlopen(r, timeout=10).read())
+
+def refused(path, data=None, token="", **headers):
+    """The status and the reason the TV refuses with; (200, None) when it does not."""
+    try: call(path, data, token, **headers); return 200, None
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b"{}").get("error_key")
+
+def flat(png):
+    """A picture with nothing on it, one colour all over: what a TV must not show between an app and its home."""
+    import io; from PIL import Image, ImageStat
+    try: return max(ImageStat.Stat(Image.open(io.BytesIO(png)).convert("RGB").resize((192, 108))).stddev) < 3
+    except Exception: return None
 
 
 def pair(d, name):
@@ -219,6 +232,7 @@ def tv(api, kind, apk):
     d.sh("am start -a android.settings.SETTINGS", ok=False); time.sleep(3)
     for _ in range(3): d.sh("input keyevent KEYCODE_HOME")
     time.sleep(6); check("three quick presses end on Halal TV too", d.front().startswith(PKG), d.front())
+    way_back(d); standby(d); key_pump(d)
     note_over_app(d)
     check("no error in the page", not d.web(), "; ".join(d.web()[:3])); check("still running", d.alive())
     say("memory", re.sub(r"\s+", " ", " ".join(re.findall(r"TOTAL(?: PSS)?:?\s+\d+", d.sh(f"dumpsys meminfo {PKG}", ok=False))[:2])))
@@ -228,6 +242,49 @@ def tv(api, kind, apk):
     say("rights after the restart:", rights())
     check("after a restart the TV shows Halal TV", d.front().startswith(PKG), d.front()); home_press(d, name="21-home-after-restart")
     d.close()
+
+
+def way_back(d):
+    """From an app back to the home: something to look at from the first moment, also when Android has taken the page's memory."""
+    for how in ("", "RUNNING_CRITICAL"):
+        d.sh("am start -a android.settings.SETTINGS", ok=False); time.sleep(5)
+        if how: say("the page's memory is taken:", d.sh(f"am send-trim-memory {PKG} {how}", ok=False)[-160:] or "yes"); time.sleep(2)
+        d.sh("input keyevent KEYCODE_HOME"); shots, t = [], time.time()
+        while time.time() - t < 5:
+            png = d.adb("exec-out", "screencap", "-p", binary=True); shots.append((round(time.time() - t, 1), flat(png), png))
+        first = next((i for i, x in enumerate(shots) if d.front().startswith(PKG)), 0)
+        for i, x in enumerate(shots[:4]): (OUT / f"13-back{'-released' if how else ''}-{i}.png").write_bytes(x[2])
+        empty = [x[0] for x in shots[first:] if x[1]]
+        check("no empty screen on the way back" + (" after the page was let go" if how else ""), not empty, f"pictures at {[x[0] for x in shots]}, empty at {empty}")
+        time.sleep(4)
+    said = [l[-120:] for l in d.adb("logcat", "-d", "-s", "couchtv.home:*", ok=False).splitlines() if "released" in l]; say("log:", said[-2:])
+
+
+def standby(d):
+    """Off with the remote's power key and on again: Halal TV is there without a press of Home."""
+    d.sh(f"am start -n {PKG}/{CLS}.StartActivity"); time.sleep(4)
+    d.sh("settings put global stay_on_while_plugged_in 0"); d.sh("input keyevent KEYCODE_SLEEP"); time.sleep(6)
+    say("asleep:", re.sub(r"\s+", " ", d.sh("dumpsys power | grep -E 'mWakefulness='", ok=False)))
+    d.sh("input keyevent KEYCODE_WAKEUP"); took = d.wait_front(PKG, 10); time.sleep(4); d.shot("14-after-standby")
+    check("switched on again, the TV shows Halal TV", d.front().startswith(PKG), f"{took} s, in the end {d.front()}")
+    d.sh("settings put global stay_on_while_plugged_in 7")
+
+
+def key_pump(d):
+    """The phone's key presses in another app: one process that stays (KeyPump), started the way the app starts it."""
+    d.sh("am start -a android.settings.SETTINGS", ok=False); time.sleep(4); a = d.adb("exec-out", "screencap", "-p", binary=True)
+    path = d.sh(f"pm path {PKG}").replace("package:", "").splitlines()[0].strip()
+    said = d.sh(f"(echo 'input keyevent KEYCODE_DPAD_DOWN'; echo 'input keyevent KEYCODE_DPAD_DOWN'; echo 'keypump stop') | CLASSPATH='{path}' app_process /system/bin {CLS}.KeyPump", ok=False)
+    time.sleep(1.5); b = d.adb("exec-out", "screencap", "-p", binary=True)
+    check("key presses go through one process that stays", "ready" in said and a != b, said[-200:])
+
+
+def strangers(d, token):
+    """What a page from the internet, or somebody guessing codes, gets from the TV."""
+    check("a page of another site is refused", refused("/api/now", token=token, origin="http://evil.example")[0] == 403 and refused("/api/health", host="evil.example")[0] == 403)
+    check("words with no field open are answered", refused("/api/text", {"text": "Казань"}, token) == (409, "type_note"), refused("/api/text", {"text": "Казань"}, token))
+    call("/api/pair/start", {}); tries = [refused("/api/pair", {"pin": f"00000{i}", "name": "?"}) for i in range(7)]
+    check("guessing the code is stopped", (429, "code_wait") in tries, tries); check("a paired phone goes on working meanwhile", call("/api/now", token=token).get("ok") is not False)
 
 
 def note_over_app(d):
@@ -268,6 +325,7 @@ def note_over_app(d):
             elif seen and time.time() - last > 3: break                           # it has gone
             time.sleep(0.3)
         check("a prayer line shows over another app", seen and last - first > 6, f"for {last - first:.0f} s")
+        d.sh(f"am start -n {PKG}/{CLS}.StartActivity"); time.sleep(3); strangers(d, token)
     except Exception as e: check("pairing and the prayer note", False, repr(e))
     d.sh("input keyevent KEYCODE_HOME"); time.sleep(3)
 

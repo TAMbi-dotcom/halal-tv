@@ -167,10 +167,11 @@
     if (track) {
       var tiles = track.children, first = tiles[0];
       if (first) {
-        var step = first.offsetWidth + (parseFloat(getComputedStyle(track).columnGap) || 0);
+        // from one show to the next as laid out: the gap is a margin, and counting the width alone scrolled too little
+        var step = tiles[1] ? Math.abs(tiles[1].offsetLeft - first.offsetLeft) : first.offsetWidth;
         var fit = Math.max(1, Math.floor((track.parentNode.clientWidth + (step - first.offsetWidth)) / step));
         var start = Math.max(0, Math.min(col[1] - fit + 2, tiles.length - fit));
-        track.style.transform = "translateX(" + (-Math.max(0, start) * step) + "px)";
+        track.style.transform = "translateX(" + (rtl() ? 1 : -1) * Math.max(0, start) * step + "px)";
       }
     }
   }
@@ -218,8 +219,11 @@
     var a = appsAllowed()[col[2]];
     if (a) openApp(a);
   }
+  // Arabic runs from the right: the shelf starts there, so the arrows and its scrolling turn round with it
+  function rtl() { return document.documentElement.dir === "rtl"; }
   function move(dx, dy) {
     var avail = rows();
+    if (rtl()) dx = -dx;
     if (dy) {
       var r = row + dy;
       while (r >= 0 && r <= 2 && !avail[r]) r += dy;

@@ -12,9 +12,14 @@ New in this version:
 - **Prayer times by the timetable of your country** (Russia, Tatarstan and Kazakhstan checked against their boards);
   the clock and the date follow the city you choose, even when the TV keeps another time zone.
 - **The Hijri date** written properly in every language, and a larger prayer card for a screen across the room.
-- **Quicker on weak boxes:** moving through the settings and along the apps takes far less work.
-- **The phone remote** lists every app of the TV; its arrows work on Halal TV's screens without debugging.
-- An Arabic home where nothing covers the clock.
+- **Quicker on weak boxes:** moving through the settings and along the apps takes far less work, and a slow box
+  turns on a lighter look by itself.
+- **Back from an app** the home is there at once, with no empty screen, also after a long standby.
+- **HDMI and the other inputs** behind one tile, on a TV that has them. Services you hide leave Keep watching too.
+- **The phone remote** lists every app of the TV; its arrows work on Halal TV's screens without debugging, and it has
+  a keyboard. Guessing the code locks pairing for a while.
+- An Arabic home where nothing covers the clock, and a kids mode that runs from the right.
+- couch-tv's fixes up to its version 0.13.45 (`UPSTREAM.md`).
 
 ---
 
@@ -33,6 +38,11 @@ New in this version:
 - **Время намазов по таблицам вашей страны** (Россия, Татарстан и Казахстан сверены); часы и дата идут по
   выбранному городу, даже если на телевизоре стоит другой часовой пояс.
 - **Дата по хиджре** правильно написана на всех языках, а карточку намазов можно сделать крупной.
-- **Быстрее на слабых приставках:** настройки и ряд приложений листаются с гораздо меньшей нагрузкой.
-- **Пульт на телефоне** показывает все приложения телевизора; стрелки на экранах Halal TV работают без отладки.
-- Арабский экран, где ничто не закрывает часы.
+- **Быстрее на слабых приставках:** настройки и ряд приложений листаются с гораздо меньшей нагрузкой, а слабая
+  приставка сама включает облегчённый вид.
+- **Возврат из приложения** без пустого экрана, в том числе после долгого сна.
+- **HDMI и другие входы** за одной плиткой, если они есть у телевизора. Скрытые сервисы уходят и из «Продолжить просмотр».
+- **Пульт на телефоне** показывает все приложения телевизора; стрелки на экранах Halal TV работают без отладки,
+  появилась клавиатура. При подборе кода сопряжение на время закрывается.
+- Арабский экран, где ничто не закрывает часы, и детский режим, который идёт справа налево.
+- Исправления couch-tv до версии 0.13.45 включительно (`UPSTREAM.md`).

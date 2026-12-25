@@ -88,6 +88,12 @@ object Store {
         val a = JSONArray(str("skip_watch_next") ?: "[]")
         (0 until a.length()).map { a.optString(it) }.filter { PACKAGE.matches(it) }.toSet()
     }.getOrDefault(emptySet())
+    /** The apps hidden on this TV's home (the streaming services asked about in the welcome, or by hand): an app nobody signed
+     *  in to still posts Watch Next rows, and they do not belong in Keep watching either (couch-tv #504). */
+    fun hiddenApps(): Set<String> = runCatching {
+        val a = (readJson("home-settings.json") as? JSONObject)?.optJSONArray("hidden_apps") ?: JSONArray()
+        (0 until a.length()).map { a.optString(it) }.filter { PACKAGE.matches(it) }.toSet()
+    }.getOrDefault(emptySet())
     fun watchNextPerApp(): Int = (str("watch_next_per_app")?.toIntOrNull() ?: 5).coerceIn(1, 20)
     val PACKAGE = Regex("[A-Za-z0-9_.]{1,200}")
 

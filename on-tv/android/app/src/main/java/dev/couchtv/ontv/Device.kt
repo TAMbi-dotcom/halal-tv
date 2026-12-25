@@ -60,13 +60,16 @@ object Device {
         ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem / (1024 * 1024)
     }.getOrDefault(0L)
 
+    private fun lowRam(c: Context) = runCatching { c.getSystemService(ActivityManager::class.java).isLowRamDevice }.getOrDefault(false)
+    /** A TV or box with little to spare (DeviceRules.weak). */
+    fun weak(c: Context) = DeviceRules.weak(ramMb(c), lowRam(c), Runtime.getRuntime().availableProcessors(), Build.VERSION.SDK_INT)
+
     /** What the home page may know about this TV, to pick sensible defaults (nothing of it leaves the TV). */
     fun facts(c: Context): JSONObject {
         val ram = ramMb(c)
-        val low = runCatching { c.getSystemService(ActivityManager::class.java).isLowRamDevice }.getOrDefault(false)
         val cores = Runtime.getRuntime().availableProcessors()
         return JSONObject().put("sdk", Build.VERSION.SDK_INT).put("brand", Build.MANUFACTURER).put("model", Build.MODEL)
-            .put("ram", ram).put("cores", cores).put("weak", DeviceRules.weak(ram, low, cores, Build.VERSION.SDK_INT))
+            .put("ram", ram).put("cores", cores).put("weak", weak(c))
             .put("timezone", TimeZone.getDefault().id).put("country", Locale.getDefault().country).put("language", Locale.getDefault().toLanguageTag())
     }
 }

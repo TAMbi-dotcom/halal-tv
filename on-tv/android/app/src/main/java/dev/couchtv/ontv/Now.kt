@@ -34,6 +34,7 @@ object Now {
     private var seenSince = 0L
     private var seenLast = 0L   // the last reading that still showed seenKey playing
     private var emptyReads = 0  // readings in a row with nothing playing since then
+    private val still = StandStill()
     private var keptKey = ""
 
     private val listeners = CopyOnWriteArraySet<(String) -> Unit>()
@@ -151,7 +152,10 @@ object Now {
         val (uptime, all) = Tv.sessions()
         val s = all.filter { it.pkg == pkg && it.state != null }.sortedWith(compareBy({ !it.active }, { it.state == "NONE" })).firstOrNull()
             ?: return null
-        val state = Tv.STATES[s.state] ?: "stopped"
+        var state = Tv.STATES[s.state] ?: "stopped"
+        val place = s.position
+        if (state != "playing" || place == null) still.clear()
+        else if (still.stands(pkg, place, s.updated)) state = "paused"
         var pos = s.position
         if (pos != null && pos >= 0 && uptime != null && s.updated != null && state == "playing") pos += ((uptime - s.updated!!) * (if (s.speed == 0.0) 1.0 else s.speed)).toLong()
         if (pos != null && pos < 0) pos = null
@@ -306,6 +310,7 @@ object Now {
      *  show both name (KeepMerge). */
     fun continueItems(whoFilter: String?): JSONArray {
         val who = whoFilter?.takeIf { it.isNotEmpty() } ?: this.who
+        val hidden = Store.hiddenApps()
         val history = ArrayList<KeepMerge.Card<JSONObject>>()
         if (who != null) {
             val h = Store.history()
@@ -320,6 +325,7 @@ object Now {
                 val key = Finder.norm(it.optString("title"))
                 if (key.isEmpty() || !seen.add(key)) continue
                 val pkg = it.optString("package").ifEmpty { Apps.BY_ID[it.optString("service")]?.pkg ?: "" }
+                if (pkg in hidden) continue
                 history.add(KeepMerge.Card(key, pkg, whenMs, false, JSONObject().put("id", it.optString("id")).put("title", it.optString("title"))
                     .put("episode_title", it.opt("episode_title") ?: JSONObject.NULL).put("season", it.opt("season") ?: JSONObject.NULL)
                     .put("episode", it.opt("episode") ?: JSONObject.NULL).put("app", Apps.describe(pkg)?.let { d -> JSONObject(d) } ?: JSONObject.NULL)
@@ -329,7 +335,7 @@ object Now {
             }
         }
         // the rows are the whole TV's, so never on a kids profile (Kids mode)
-        val wn = if (who != null && Kids.isKid(who)) emptyList() else WatchNext.cards(Store.skipWatchNext(), Store.watchNextPerApp())
+        val wn = if (who != null && Kids.isKid(who)) emptyList() else WatchNext.cards(Store.skipWatchNext() + hidden, Store.watchNextPerApp())
         val out = JSONArray()
         KeepMerge.merge(history, wn, KEEP_MAX).forEach { out.put(it.item) }
         return out

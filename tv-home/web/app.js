@@ -166,6 +166,164 @@
   var MOVING = true;
   // Lighter home (#58): no blur, no soft shadows, a photo that holds still, smaller pictures. For a slow box.
   var LIGHTER = false;
+  // Lighter home by itself on a low end TV. On a 2 GB TV (Android 11, four A55 cores) anything
+  // that moves makes every frosted panel be drawn again each frame: 60 frames a second at rest, 22 with a
+  // focused tile's sway, 47 with the blur off. When nobody has chosen (Home settings, Look, Lighter home,
+  // or home.lighter), the TV decides: navigator.deviceMemory where it is clear (1 GB or less: low end, 8 or
+  // more: not), otherwise a 1.5 s measurement of frame times with something moving, 20 s after the home opens,
+  // kept for a week, and the frames while the focus really moves along a row (arrow presses from 30 s on).
+  // 4 GB is measured too (#197, #213, g01): a 4 GB Google TV Streamer, Homatics or TCL stuttered and never got it.
+  // A frame is slow against the screen's own refresh, measured at rest first: a smooth 30, 25 or 24 Hz screen
+  // (33, 40, 42 ms frames) is not a slow TV. A stutter while moving counts only on a second start within a week
+  // (two strikes), so one busy stretch never locks Lighter home on; that answer is then kept for 30 days.
+  var LOW_END = false, LOW_END_WHY = "", LOW_END_KEY = "tvhome.lowend", LOW_END_DAYS = 7, LOW_END_TOLD = "tvhome.lighter_told";
+  var LOW_END_NAV = "tvhome.lowend_nav", LOW_END_MOVING_DAYS = 30, LOW_END_WAIT = 20000, LOW_END_NAV_FROM = 30000;
+  // A median frame over 250 ms is not a slow TV but a screen that was not being drawn: a Samsung Frame (2021,
+  // Tizen 6) kept a 2849.7 ms measurement from Art Mode, where the page stays loaded and visible to itself
+  // (document.hidden false) but gets almost no frames, and ran Lighter home for a week on that. Measured
+  // with its screen on it gives 19 ms. Such a reading, kept or new, is thrown away and measured again later.
+  var LOW_END_STALL = 250;
+  function lowEndDecision(o) {
+    if (o.setting === true || o.setting === false) return { low: o.setting, why: "setting" };
+    if (typeof o.memory === "number" && o.memory > 0 && o.memory <= 1) return { low: true, why: "memory" };
+    if (typeof o.memory === "number" && o.memory >= 8) return { low: false, why: "memory" };
+    // slow: over 22 ms, or 1.3 frames of a slower screen (its refresh at rest, at most 42 ms: 24 Hz)
+    var lim = Math.max(22, Math.min(o.idleMs || 16.7, 42) * 1.3);
+    // the focus moving along a row stuttered: low end on the second start that says so, a first strike otherwise
+    if (typeof o.navMs === "number" && o.navMs > lim && o.navMs <= LOW_END_STALL) return o.navStrike ? { low: true, why: "moving" } : { low: false, why: "strike" };
+    var days = o.cached && o.cached.moving ? (o.movingDays || 30) : o.days;
+    var stalled = o.cached && typeof o.cached.ms === "number" && o.cached.ms > LOW_END_STALL;
+    if (o.cached && !stalled && typeof o.cached.low === "boolean" && o.now >= o.cached.t && o.now - o.cached.t < days * 86400000) return { low: o.cached.low, why: "measured" };
+    if (typeof o.medianMs === "number" && o.medianMs <= LOW_END_STALL) return { low: o.medianMs > lim, why: "measured" };
+    return null;   // measure first
+  }
+  // the screen's own frame time at rest: the 20th percentile of 20 frames with nothing added (a slow frame or
+  // two does not count), read 2 s later if an arrow was pressed in the last second (the focus is still moving)
+  var LOW_END_KEY_AT = -1e9;
+  window.addEventListener("keydown", function () { LOW_END_KEY_AT = performance.now(); }, true);
+  function idleFrames(done) {
+    if (performance.now() - LOW_END_KEY_AT < 1000) { setTimeout(function () { idleFrames(done); }, 2000); return; }
+    var d = [], last = 0;
+    var step = function (t) {
+      if (last) d.push(t - last);
+      last = t;
+      if (d.length < 20) { requestAnimationFrame(step); return; }
+      d.sort(function (x, y) { return x - y; });
+      done(d[Math.floor(d.length * 0.2)]);
+    };
+    requestAnimationFrame(step);
+  }
+  // frame times for 1.5 s while a screen sized, nearly clear layer fades a little (it makes every frosted
+  // panel be drawn again each frame, as a focused tile's sway does); the median frame, in ms, and the
+  // screen's own frame time at rest, measured just before
+  function measureFrames(done) {
+    idleFrames(function (idle) {
+      var veil = document.createElement("div"), d = [], last = 0, end = 0;
+      veil.setAttribute("aria-hidden", "true");
+      veil.style.cssText = "position:fixed;top:0;right:0;bottom:0;left:0;z-index:1;pointer-events:none;background:rgba(0,0,0,0.01);will-change:opacity";
+      document.body.appendChild(veil);
+      var a = veil.animate ? veil.animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 1500, iterations: 1 }) : null;
+      var step = function (t) {
+        if (!end) end = t + 1500;
+        if (last) d.push(t - last);
+        last = t;
+        if (t < end) { requestAnimationFrame(step); return; }
+        if (a) a.cancel();
+        veil.remove();
+        d.sort(function (x, y) { return x - y; });
+        done(d.length ? d[d.length >> 1] : 16.7, idle);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  // a strike from this week counts; one from the future (a clock set back) does not
+  function strikeOk(k, now, days) { return !!(k && k.strike >= 1 && typeof k.t === "number" && now >= k.t && now - k.t < days * 86400000); }
+  // later, and only while the home is showing (a TV playing a show in front measures nothing)
+  function whenShown(ms, fn) {
+    setTimeout(function go() { if (document.hidden) setTimeout(go, 5000); else fn(); }, ms);
+  }
+  // decides once nobody has chosen Lighter home; turns it on, as the Home settings row does, if low end
+  function lowEnd() {
+    var chosen = typeof ST.lighter === "boolean" || typeof HOME.lighter === "boolean";
+    if (chosen || OLD_ENGINE || knownWeak()) return;   // a choice, an old WebView or a box known to be weak (Halal TV): already Lighter, or asked for
+    var cached = null, strike = null;
+    try { cached = JSON.parse(localStorage.getItem(LOW_END_KEY) || "null"); } catch (e) {}
+    try { strike = JSON.parse(localStorage.getItem(LOW_END_NAV) || "null"); } catch (e) {}
+    var o = { setting: "auto", memory: navigator.deviceMemory, cached: cached, now: Date.now(), days: LOW_END_DAYS, movingDays: LOW_END_MOVING_DAYS,
+      navStrike: strikeOk(strike, Date.now(), LOW_END_DAYS) };
+    // late: after a measurement, when the home is already drawn (redraw it as the settings row does)
+    var apply = function (r, late) {
+      LOW_END = r.low; LOW_END_WHY = r.why;
+      if (LIGHTER === LOW_END || typeof ST.lighter === "boolean" || typeof HOME.lighter === "boolean") return;   // already so, or chosen meanwhile
+      LIGHTER = LOW_END;
+      document.documentElement.classList.toggle("lighter", LIGHTER);
+      if (late) { ambientSync(); movingTiles(); renderShelf(); paintFocus(); }   // else the settings code goes on to do these
+      if (LIGHTER) lighterTold();
+    };
+    var r = lowEndDecision(o);
+    if (r) { apply(r); if (!r.low && r.why !== "setting" && r.why !== "memory") lowEndNav(o, apply); return; }
+    // measure once the home has drawn and start up is over (once, however often settings apply)
+    if (lowEnd.pending) return;
+    lowEnd.pending = true;
+    var tries = 0;
+    whenShown(LOW_END_WAIT, function measure() {
+      measureFrames(function (ms, idle) {
+        o.medianMs = ms; o.idleMs = idle;
+        var m = lowEndDecision(o);
+        // the screen was not being drawn (Art Mode, a screen off with the app still up): nothing is decided or
+        // kept; again in a minute, up to five times this start
+        if (!m) { if (++tries < 5) whenShown(60000, measure); else lowEnd.pending = false; return; }
+        lowEnd.pending = false;
+        try { localStorage.setItem(LOW_END_KEY, JSON.stringify({ low: m.low, t: Date.now(), ms: Math.round(ms * 10) / 10, idle: Math.round(idle * 10) / 10 })); } catch (e) {}
+        apply(m, true);
+        if (!m.low) lowEndNav(o, apply);
+      });
+    });
+  }
+  // The frames while the focus really moves (g01): for 600 ms after each arrow press on the home, until 90
+  // frames are in. A TV that passes the still measurement but stutters along a row gets Lighter home too,
+  // on the second start that stutters (two strikes). Presses in the first 30 s, while the TV is still starting
+  // its own apps, do not count; nothing runs between presses, and it stops for good once it has its frames.
+  function lowEndNav(o, apply) {
+    if (lowEndNav.on) return;
+    lowEndNav.on = true;
+    var d = [], until = 0, last = 0, running = false;
+    // the screen's own refresh, if the still measurement did not run this start (a kept answer)
+    if (!o.idleMs) whenShown(LOW_END_WAIT, function () { idleFrames(function (idle) { o.idleMs = idle; }); });
+    var step = function (t) {
+      if (last) d.push(t - last);
+      last = t;
+      if (d.length >= 90) { finish(); return; }
+      if (t < until && !document.hidden) requestAnimationFrame(step); else { running = false; last = 0; }
+    };
+    var onKey = function (e) {
+      if (!/^Arrow/.test(e.key || "") || zone === "settings" || LIGHTER || typeof ST.lighter === "boolean" || typeof HOME.lighter === "boolean") return;
+      if (performance.now() < LOW_END_NAV_FROM || document.hidden || !o.idleMs) return;   // start up, an app in front, no refresh yet
+      until = performance.now() + 600;
+      if (!running) { running = true; requestAnimationFrame(step); }
+    };
+    var finish = function () {
+      window.removeEventListener("keydown", onKey, true);
+      d.sort(function (x, y) { return x - y; });
+      o.navMs = d[d.length >> 1];
+      if (o.navMs > LOW_END_STALL) return;   // the screen stopped drawing (Art Mode): no answer, the strike as it was
+      var m = lowEndDecision(o);
+      try {
+        if (m && m.why === "strike") localStorage.setItem(LOW_END_NAV, JSON.stringify({ strike: 1, t: Date.now(), ms: Math.round(o.navMs * 10) / 10 }));
+        else localStorage.removeItem(LOW_END_NAV);   // smooth this time: a one off spike is forgotten
+      } catch (e) {}
+      if (!m || !m.low) return;
+      try { localStorage.setItem(LOW_END_KEY, JSON.stringify({ low: true, t: Date.now(), ms: Math.round(o.navMs * 10) / 10, moving: true })); } catch (e) {}
+      apply(m, true);
+    };
+    window.addEventListener("keydown", onKey, true);
+  }
+  // Once, the first time Lighter home turns itself on: say so, and where to change it (g01, g23)
+  function lighterTold() {
+    if (kept(LOW_END_TOLD)) return;
+    keep(LOW_END_TOLD, 1);
+    setTimeout(function () { toast(t("lighter_auto", { home: t("gear_home"), look: t("sec_look") })); }, 1500);
+  }
   // WebViews before Chrome 84 (still on many Android 9 TVs) skip gap in a flex box, so icons touch
   // their words and rows touch each other. html.no-flex-gap lets app.css put margins in instead (#26).
   (function () {
@@ -236,6 +394,7 @@
     "com.limelight", "com.google.android.play.games", "com.google.android.videos"
   ];
   var GRID_COLS = 12, GRID_MAX = 24;
+  var INPUT_TILE = false;
   var DOCK_APPS = 10;   // Night: apps in the dock before Settings and More apps (home.dock_size)
   var SETTINGS_PKG = "com.android.tv.settings";
   var HOLD_MS = 600;    // how long OK is held to pick something up
@@ -256,6 +415,7 @@
     hdmi: '<svg viewBox="0 0 24 24"><path d="M4 8h16v5l-3 4H7l-3-4z"/><path d="M8 8v3M11 8v3M13 8v3M16 8v3"/></svg>',
     screensaver: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="14" rx="2.5"/><path d="M15.2 7.3a3.4 3.4 0 1 0 2.1 5 3.9 3.9 0 0 1-2.1-5z"/></svg>',
     headphones: '<svg viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>',
+    phone: '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
     bluetooth: '<svg viewBox="0 0 24 24"><path d="M6.5 7.5l11 9-5.5 4.5v-18l5.5 4.5-11 9"/></svg>',
     network: '<svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.7 12.5a9.5 9.5 0 0 1 12.6 0M8.9 16a4.8 4.8 0 0 1 6.2 0"/><circle cx="12" cy="19.3" r="1"/></svg>',
     store: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/></svg>',
@@ -409,8 +569,9 @@
     // CSS grid (Android 6 and older, a 1 GB box), where blur, soft shadows and drift make it crawl (#59).
     // Halal TV: also on by default on a box with 2 GB of memory or less (a Xiaomi Mi Box S reports
     // MIBOX in its WebView, a Fire TV stick AFT), where the glass and blur made the home stutter.
-    LIGHTER = typeof ST.lighter === "boolean" ? ST.lighter : typeof HOME.lighter === "boolean" ? HOME.lighter : OLD_ENGINE || lowEnd();
+    LIGHTER = typeof ST.lighter === "boolean" ? ST.lighter : typeof HOME.lighter === "boolean" ? HOME.lighter : OLD_ENGINE || knownWeak();
     document.documentElement.classList.toggle("lighter", LIGHTER);
+    lowEnd();   // any other TV measures itself a little later, and turns it on if it stutters
     ambientSync();
     movingTiles();
     // glass app icons (#25): set in Home settings, else home.glass_icons; off unless switched on
@@ -418,6 +579,9 @@
     NP_ON = typeof ST.now_playing === "boolean" ? ST.now_playing : HOME.now_playing !== false;
     // the Keep watching row: Home settings win over home.keep_watching; off hides it and stops fetching it
     KW_ON = typeof ST.keep_watching === "boolean" ? ST.keep_watching : HOME.keep_watching !== false;
+    // an Inputs tile first in the dock (#154): Home settings win over home.input_tile; off unless switched on
+    // Halal TV: on by itself on a TV with inputs of its own (a smart TV; a box has none): as the home it is the way to HDMI
+    INPUT_TILE = typeof ST.input_tile === "boolean" ? ST.input_tile : typeof HOME.input_tile === "boolean" ? HOME.input_tile : inputsHere();
     document.documentElement.classList.toggle("kw-off", !KW_ON && !CARDS.length);
     // the full screen music view is off until it is switched on in Home settings or home.ambient_music
     AMBIENT_MUSIC = typeof ST.ambient_music === "boolean" ? ST.ambient_music : HOME.ambient_music === true;
@@ -472,9 +636,64 @@
   }
   // Lighter home: ask for the 640 px size of a Keep watching picture, not the 1440 px one (a card is about 500 px wide)
   function slim(u) { return LIGHTER && typeof u === "string" ? u.replace("/s1440/", "/s640/") : u; }
+  // an app's logo that did not load: its first letter in the same box
+  window.iconLetter = function (img) {
+    var el = document.createElement("span");
+    el.className = "sicon none"; el.textContent = img.getAttribute("data-n") || "";
+    if (img.parentNode) img.parentNode.replaceChild(el, img);
+  };
+  // A Keep watching picture that does not load is asked for again a little later, up to six times
+  // (about a minute and a quarter), instead of staying broken until the row is drawn again (#274):
+  // just after a TV restart the home is up before the Wi-Fi and the apps' picture providers are.
+  // Nothing waits meanwhile. The app's art route (tvos.invalid/art/<token>) reads only the last
+  // path segment, so a query makes it a fresh request; any other address is set again as it was.
+  var ART_RETRY_MS = [1500, 3000, 6000, 12000, 20000, 30000];
+  window.kwArtRetry = function (img) {
+    var n = +(img.getAttribute("data-retry") || 0);
+    if (n >= ART_RETRY_MS.length) { KW_GAVE_UP = true; kwArtGone(img); return; }   // asked for again when the home comes back into view or the network returns
+    var src = img.getAttribute("data-src") || img.getAttribute("src") || "";
+    if (!src) return;
+    img.setAttribute("data-src", src);
+    img.setAttribute("data-retry", String(n + 1));
+    setTimeout(function () {
+      if (!img.isConnected) return;   // the row was drawn again meanwhile, with a new picture
+      if (src.indexOf("//tvos.invalid/art/") >= 0) img.src = src + "?r=" + (n + 1);
+      else { img.removeAttribute("src"); img.src = src; }
+    }, ART_RETRY_MS[n]);
+  };
+  // A card whose picture never came was left as an empty tile (couch-tv g03, a Sony KD43X75WL). It shows the app's own
+  // icon instead, and if that is missing too, the show's title.
+  var KW_GAVE_UP = false;
+  function kwArtGone(img) {
+    var pkg = img.getAttribute("data-pkg"), ban = pkg && !img.getAttribute("data-banner") ? iconUrl(pkg) : null;
+    if (ban) {
+      img.setAttribute("data-banner", "1");
+      img.onerror = function () { kwArtGone(img); };
+      img.classList.add("kw-banner");
+      img.src = ban;
+      return;
+    }
+    var p = img.parentNode, el = document.createElement("span");
+    if (!p) return;
+    if (img.classList.contains("thumb")) el.className = "thumb none";
+    else { el.className = "no-art"; el.textContent = img.getAttribute("data-title") || ""; }
+    p.replaceChild(el, img);
+  }
+  // the home is back in view, or the network is: a row with given up pictures is drawn again, so each picture gets its
+  // tries again (the first ones ran out while the TV was still starting)
+  function kwArtAgain() {
+    if (!KW_GAVE_UP || zone === "shelfmenu") return;
+    KW_GAVE_UP = false;
+    renderShelf();
+    if (zone === "shelf") paintFocus();
+  }
+  window.addEventListener("online", kwArtAgain);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) kwArtAgain(); });
   function glassSetting() { var g = ST.glass || HOME.glass; return g === "on" || g === "lite" ? g : "off"; }
-  // no clock in Home settings or config.json: the one usual for the language (24 hour in Italian, German, Turkish, French, Serbian, Polish and Brazilian Portuguese)
-  function clock24() { return (ST.clock || HOME.clock || (window.I18N ? window.I18N.clock() : "12h")) === "24h"; }
+  // no clock in Home settings or config.json: the TV's own setting, else the one usual for the language (24 hour in Italian, German, Turkish, French, Serbian, Polish and Brazilian Portuguese)
+  // On the Android home the TV's own 12 or 24 hour setting (System, Date and time) comes before the language's usual clock (#221)
+  function systemClock() { try { if (TV && typeof TV.is24Hour === "function") return TV.is24Hour() ? "24h" : "12h"; } catch (e) {} return ""; }
+  function clock24() { return (ST.clock || HOME.clock || systemClock() || (window.I18N ? window.I18N.clock() : "12h")) === "24h"; }
 
   // ---------------- helpers ----------------
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -635,9 +854,11 @@
 
   // What the TV app says it runs on (on-tv Device.facts): memory, cores, Android version, time zone.
   function tvFacts() { try { return TV && TV.facts ? JSON.parse(TV.facts()) || {} : {}; } catch (e) { return {}; } }
-  function lowEnd() {
+  var factsWeak = null;   // asked once: the box does not change while it is on
+  function knownWeak() {
     var mem = 0, ua = "";
-    if (tvFacts().weak) return true;
+    if (factsWeak === null) factsWeak = !!tvFacts().weak;
+    if (factsWeak) return true;
     try { mem = navigator.deviceMemory || 0; ua = navigator.userAgent || ""; } catch (e) {}
     return (mem > 0 && mem <= 2) || /MIBOX|\bAFT[A-Z0-9]|Android [5-8][;.]/i.test(ua) || /[?&]lowend\b/.test(Q);
   }
@@ -668,8 +889,20 @@
     }
     return hereMemo.by ? new Date(+now + hereMemo.by) : now;
   }
+
+  // Every 15 s: redraw only on a new minute, and only while the home can be seen. The redraw sets
+  // two innerHTMLs and forces a few layouts (fitDate, the glass clock), which a 2 GB box felt four
+  // times a minute for a display that changes once. tv.resume() redraws straight away.
+  var clockMinute = "";
+  function clockTick() {
+    if (!active()) return;
+    var d = hereNow(), minute = d.getHours() + ":" + d.getMinutes();
+    if (minute === clockMinute && !(NIGHT && !glassShown)) return;   // glassShown blank: a glass setting changed
+    clock();
+  }
   function clock() {
     var d = hereNow(), h = d.getHours(), m = d.getMinutes();
+    clockMinute = h + ":" + m;
     var mm = (m < 10 ? "0" : "") + m;
     var hm = CLOCK24 ? (h < 10 ? "0" : "") + h + ":" + mm : (h % 12 || 12) + ":" + mm;
     var clockText = hm + (CLOCK24 ? "" : "<small>" + esc(h < 12 ? t("am") : t("pm")) + "</small>");
@@ -814,13 +1047,68 @@
         el.style.setProperty("--my-top", s.y * 100 + "vh");
         el.style.setProperty("--my-size", s.size * 100 + "vh");
         el.style.setProperty("--my-weight", s.weight);
-        el.querySelector(".sbg").onerror = function () { lostScene(s); };
-        var fg = el.querySelector(".fg");
-        if (fg) fg.onerror = function () { fg.style.display = "none"; };   // "cutout": true but no file: the clock stays in front
       }
+      watchImage(el.querySelector(".sbg"), s, true);
+      var fg = el.querySelector(".fg");
+      if (fg) watchImage(fg, s, false);
       box.appendChild(el);
       return el;
     });
+  }
+
+  // A scene picture that did not arrive. Your own scene: the file is not on this TV, so the scene
+  // leaves the turns (lostScene) or the clock stays in front without its cut-out. A built-in one
+  // was lost on the way (seen on a Fire TV Cube over weak Wi-Fi, where it left a black scene for
+  // the whole turn): ask again after 2, 6 and 15 s, and if the scene on screen still has no photo,
+  // move on to the next one. A picture whose src was taken away (unreadyScene) is not an error.
+  var RETRY_MS = [2000, 6000, 15000];
+  function watchImage(img, s, isPhoto) {
+    img.onerror = function () {
+      var src = img.getAttribute("src");
+      if (!src) return;
+      if (s.mine) { if (isPhoto) lostScene(s); else img.style.display = "none"; return; }
+      var tries = parseInt(img.dataset.tries || "0", 10);
+      if (tries < RETRY_MS.length) {
+        setTimeout(function () {
+          if (!img.getAttribute("src")) return;   // released meanwhile: nothing to retry
+          var base = src.replace(/([?&])retry=\d+$/, "$1").replace(/[?&]$/, "");
+          img.dataset.tries = tries + 1;
+          img.src = base + (base.indexOf("?") < 0 ? "?" : "&") + "retry=" + (tries + 1);
+        }, RETRY_MS[tries]);
+      } else if (isPhoto && SCENES[scene] === s && SCENES.length > 1) showScene(nextFrom(scene));
+    };
+    img.onload = function () { delete img.dataset.tries; };
+  }
+
+  /** The scene's photo is in and drawable. */
+  function photoIn(el) {
+    var img = el.querySelector(".sbg");
+    return !!img && img.complete && img.naturalWidth > 0;
+  }
+
+  // Resolves once the scene's photo is in (or failed, or 8 s passed): a fade only starts when there
+  // is something to fade to, instead of a black scene while the photo is still on its way.
+  function sceneLoaded(el, ms) {
+    var img = el.querySelector(".sbg");
+    if (!img || (img.complete && img.naturalWidth > 0)) return Promise.resolve();
+    return new Promise(function (done) {
+      var t = setTimeout(done, ms);
+      var fin = function () { clearTimeout(t); img.removeEventListener("load", fin); img.removeEventListener("error", fin); done(); };
+      img.addEventListener("load", fin); img.addEventListener("error", fin);
+    });
+  }
+
+  // A scene that has faded out gives its pictures back: the decoded 1920x1080 photo, the cut-out
+  // with its alpha and the clock's frosted fill are what a scene costs in GPU memory, and a scene
+  // keeping them while it waits is why a 2 GB Fire TV Cube swung 115 to 260 MB at every change.
+  // readyScene puts them back (from the browser's cache) when its turn comes near.
+  function unreadyScene(k) {
+    var el = sceneEls[k];
+    if (!el || !el.classList.contains("ready")) return;
+    el.classList.remove("ready");
+    Array.prototype.forEach.call(el.querySelectorAll("img"), function (img) { img.removeAttribute("src"); delete img.dataset.tries; });
+    Array.prototype.forEach.call(el.querySelectorAll(".gclock .fill"), function (f) { f.style.backgroundImage = ""; });
+    delete el.dataset.hm;
   }
 
   // An own scene whose photo is not on this TV (option A with an app built before the scene was
@@ -832,8 +1120,10 @@
       $("scenes").innerHTML = "";
       buildScenes();
       scene = 0;
+      switching = false; pendingScene = -1;   // a fade still waiting for a lost photo is over (its scene element is gone)
       showScene(0);
-    } else if (SCENES[scene] === s) showScene(nextFrom(scene));
+    } else if (SCENES[scene] === s && pendingScene < 0) showScene(nextFrom(scene));
+    // a lost scene a fade is waiting for: that fade moves on by itself (showScene)
   }
   function nextFrom(i) {
     for (var k = 1; k <= SCENES.length; k++) if (!SCENES[(i + k) % SCENES.length].lost) return (i + k) % SCENES.length;
@@ -849,12 +1139,13 @@
       el.classList.add("ready");
       // decoded now, while the scene waits at opacity 0, rather than when its fade starts
       Array.prototype.forEach.call(el.querySelectorAll("img"), function (img) { if (img.decode && img.src) img.decode().catch(function () {}); });
-    }
-    drawClocks(el, s, glassShown);
+      drawClocks(el, s, glassShown);
+    } else if (el.dataset.hm !== glassShown) drawClocks(el, s, glassShown);   // already drawn with this time: nothing to do
   }
 
   function drawClocks(el, s, hm) {
     if (!hm) return;
+    el.dataset.hm = hm;
     var cs = el.querySelectorAll(".gclock");
     for (var k = 0; k < cs.length; k++) {
       var c = cs[k];
@@ -917,7 +1208,19 @@
     v.removeAttribute("src");
     try { v.load(); } catch (e) {}
   }
-  function pauseVideo() { stopSoundscape(); if (window.AmbientWeather) window.AmbientWeather.pause(); var v = $("bgvid"); if (v.getAttribute("src")) v.pause(); sceneVideos(false); }
+  // An app opened from the home may take the TV's video decoder, and the paused clip came back as a black frame with the
+  // photo still hidden under it (couch-tv g18, a Fire TV Stick 4K Max). The clip lets go of the decoder while the home is
+  // away, and the photo shows again until the clip really plays.
+  function releaseBgVideo() {
+    var v = $("bgvid");
+    clearTimeout(vidTimer);
+    document.documentElement.classList.remove("has-video");
+    if (!v.getAttribute("src")) return;
+    v.pause();
+    v.removeAttribute("src");
+    try { v.load(); } catch (e) {}
+  }
+  function pauseVideo() { stopSoundscape(); if (window.AmbientWeather) window.AmbientWeather.pause(); releaseBgVideo(); sceneVideos(false); }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { saveFocusNow(); pauseVideo(); }
     else { setIdleAmbient(false); resetSmartIdle(); startVideo(); sceneVideos(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); }
@@ -954,10 +1257,30 @@
     });
   }
 
-  function showScene(i) {
-    var prev = scene;
-    scene = i;
+  // The next scene is readied this long before its turn (today's 2 s after the fade kept two full
+  // scenes decoded for the whole turn); short turns keep the old timing.
+  var PRE_READY_MS = 3000, preReadyTimer = null, switching = false, pendingScene = -1;
+  function showScene(i, hops) {
+    if (switching) return;   // a fade is waiting for its photo: the next tick comes round
+    var prev = scene, s = SCENES[i], el = sceneEls[i];
     readyScene(i);
+    if (prev === i) { swapScene(i, prev); return; }
+    switching = true; pendingScene = i;
+    sceneLoaded(el, 8000).then(function () {
+      switching = false; pendingScene = -1;
+      if (sceneEls[i] !== el) return;   // the scenes were rebuilt meanwhile (lostScene): that showed what is left
+      if (s.lost || !photoIn(el)) {
+        // nothing to fade to: keep what is on screen and try the scene after this one (bounded, so a
+        // TV with no network does not go round and round); the retries and the next turn try again
+        hops = (hops || 0) + 1;
+        if (hops < SCENES.length) showScene(nextFrom(i), hops);
+        return;
+      }
+      swapScene(i, prev);
+    });
+  }
+  function swapScene(i, prev) {
+    scene = i;
     var date = $("date");
     date.classList.add("swap");
     setTimeout(function () {
@@ -973,13 +1296,21 @@
     }, 600);
     sceneEls[i].classList.add("on");
     if (prev !== i) sceneEls[prev].classList.remove("on");
-    // after the fade, stop drawing the old one and get the next one ready
+    // after the fade, give the other scenes' pictures back; the next one is readied just before its turn
+    var lead = SCENE_MS > 10000 ? SCENE_MS - PRE_READY_MS : 2000;
     setTimeout(function () {
-      var next = nextFrom(scene);
-      sceneEls.forEach(function (el, k) { if (k !== scene && k !== next) el.classList.remove("ready"); });
-      readyScene(next);
+      sceneEls.forEach(function (el, k) { if (k !== scene && k !== pendingScene && (lead > 2000 || k !== nextFrom(scene))) unreadyScene(k); });
       sceneVideos(true);   // the old scene's clip stops now it has faded out; this one's starts
     }, 2000);
+    clearTimeout(preReadyTimer);
+    preReadyTimer = setTimeout(function () {
+      // The TV asleep or an app in front: no second full picture is decoded for a home nobody sees. The next turn
+      // (showScene) readies its own scene and waits for its photo.
+      if (covered()) return;
+      var next = nextFrom(scene);
+      if (SUN_SYNC) { var idx = SCENES.map(function (x) { return x.id; }).indexOf(sunTargetScene()); if (idx >= 0) next = idx; }
+      if (next !== scene) readyScene(next);
+    }, lead);
   }
 
   // Night: the date line sits centred above the clock, between the people switch and the quick
@@ -1088,9 +1419,19 @@
     }
   }
 
-  // the settings screen covers the scenes, so they wait (one less thing for a small TV stick to draw)
+  // the settings screen covers the scenes, so they wait (one less thing for a small TV stick to draw).
+  // So do an app or the TV's screensaver in front (the launcher calls tv.pause, and the page's own
+  // visibility): a crossfade decodes and uploads a fresh set of 1080p layers, and on a Fire TV Cube
+  // (2 GB) the page's GPU memory was seen swinging between 115 MB and 260 MB with every change while
+  // the screensaver covered it, which is what pushes a small box into swapping.
+  var PAGE_PAUSED = false;
+  // An app or the TV's screensaver is in front: nothing on the home can be seen, so its clock,
+  // its polls and its scene changes wait (the launcher also pauses the WebView's timers, so these
+  // guards matter on TVs that do not, and for the screen-off mode, which has no pause).
+  function covered() { return PAGE_PAUSED || document.hidden; }
+  function active() { return !covered() && !screenOffActive; }
   function nextScene() {
-    if (zone !== "settings" && sceneMayChange()) {
+    if (zone !== "settings" && active() && sceneMayChange()) {
       if (SUN_SYNC) applySunSync();
       else showScene(nextFrom(scene));
     }
@@ -1388,7 +1729,7 @@
       }).join("") + "</div>";
   }
   function refreshMusic() {
-    if (!NP_ON || (OFFLINE && !STANDALONE) || document.hidden) {
+    if (!NP_ON || (OFFLINE && !STANDALONE) || covered()) {
       if (music) { music = null; ambientOpen = false; renderNp(); renderAmbientMusic(); }
       return;
     }
@@ -1487,7 +1828,8 @@
     el.innerHTML = (ICONS[icon] || ICONS.check) + "<span>" + esc(text) + "</span>";
     el.classList.add("on");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove("on"); }, 9000);
+    // its words leave the page once it has faded: empty, it costs a slow TV nothing to draw
+    toastTimer = setTimeout(function () { el.classList.remove("on"); toastTimer = setTimeout(function () { el.innerHTML = ""; }, 1000); }, 9000);
   }
   function bedtimeOn() { return HOME.bedtime_dim === true; }   // off unless config.json home.bedtime_dim is true
   function refreshBedtimeDim() {
@@ -1776,6 +2118,7 @@
       if (overlay) overlay.classList.remove("active");
       try { if (TV && TV.setScreenOff) TV.setScreenOff(false); } catch (e) {}
       paintFocus();
+      clock();   // the clock rested in the dark
     }
     sceneVideos(!screenOffActive);
     resetIdlePhoto();
@@ -1840,7 +2183,7 @@
     sceneVideos(!idleAmbientActive);   // no clip decoding behind the ambient clock
   }
   function checkSmartIdle() {
-    if (!SMART_IDLE.enabled || document.hidden || screenOffActive || idleAmbientActive) return;
+    if (!SMART_IDLE.enabled || covered() || screenOffActive || idleAmbientActive) return;
     var mins = isQuietHours(SMART_IDLE.quiet_hours) ? SMART_IDLE.quiet_hours.idle_minutes : SMART_IDLE.home_idle_minutes;
     if (!mins && !window.MOCK_SMART_IDLE_MS) return;
     var thresh = window.MOCK_SMART_IDLE_MS || (mins * 60000);
@@ -1874,7 +2217,7 @@
   // port by the TV's own name for it (ARC or eARC only where that label says so; Android has no public
   // way to read it), the devices HDMI-CEC found behind it, then Bluetooth and Network. A TV that lists
   // no inputs keeps its own input screen. ?mock=1&inputs=4 stands in four ports for a preview.
-  var inI = 0, inItems = [];
+  var inI = 0, inItems = [], inFrom = "quick";   // inFrom: "grid" when the Inputs tile opened it
   function inputList() {
     try {
       if (TV && TV.tvInputs) return JSON.parse(TV.tvInputs()) || [];
@@ -1892,6 +2235,7 @@
       inItems.push({ act: "bluetooth", icon: ICONS.bluetooth, label: t("bluetooth"), sub: t("bt_sub") });
       inItems.push({ act: "network", icon: ICONS.network, label: t("network"), sub: t("net_sub") });
     }
+    inFrom = zone === "grid" ? "grid" : "quick";
     inI = 0; zone = "inputs";
     renderInputMenu();
   }
@@ -1902,9 +2246,24 @@
         "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</span></div>";
     }).join("");
     pop.classList.add("on");
-    hintFlash = t("inputs_hint"); renderHint();
-    // under the Input button, kept inside the screen's safe area
-    var el = quickEls[qi], rem = innerWidth / 120;
+    hintFlash = inFrom === "grid" ? "" : t("inputs_hint"); renderHint();   // over the dock the list itself covers that line
+    // under the Input button, or above the Inputs tile, kept inside the screen's safe area
+    var rem = innerWidth / 120;
+    if (inFrom === "grid") {
+      var tile = gridEls[g];
+      if (tile) {
+        var tb = tile.getBoundingClientRect(), tw = pop.offsetWidth, th = pop.offsetHeight;
+        if (tb.top - th - 2.25 * rem >= 3.75 * rem) {   // room above the tile (the Night dock)
+          pop.style.left = Math.max(5 * rem, Math.min(innerWidth - tw - 5 * rem, tb.left + tb.width / 2 - tw / 2)) + "px";
+          pop.style.top = (tb.top - th - 2.25 * rem) + "px";
+        } else {   // no room above (a Classic or OLED grid): beside the tile, never over it
+          pop.style.left = Math.max(5 * rem, Math.min(innerWidth - tw - 5 * rem, tb.right + 1.25 * rem)) + "px";
+          pop.style.top = Math.max(3.75 * rem, Math.min(innerHeight - th - 3.75 * rem, tb.top + tb.height / 2 - th / 2)) + "px";
+        }
+      }
+      return;
+    }
+    var el = quickEls[qi];
     if (el) {
       var b = el.getBoundingClientRect(), w = pop.offsetWidth;
       pop.style.left = Math.max(5 * rem, Math.min(innerWidth - w - 5 * rem, b.right - w)) + "px";
@@ -1914,7 +2273,7 @@
   function closeInputMenu() {
     $("inputs-pop").classList.remove("on");
     hintFlash = "";
-    if (zone === "inputs") zone = "quick";
+    if (zone === "inputs") zone = inFrom === "grid" ? "grid" : "quick";
   }
   function doInputMenu() {
     var it = inItems[inI];
@@ -2064,20 +2423,30 @@
   // A person switch made elsewhere (the phone, another TV): when the bridge's "who" changes, show
   // that person here too.
   var bridgeWho = null;
+  // Every 3 s while the home can be seen (a phone that switched the person shows here within a
+  // moment); while the bridge does not answer the wait doubles up to 30 s. Returns the request.
+  var whoEvery = 3000;
+  function followWhoTick() {
+    if (!active()) { setTimeout(followWhoTick, 3000); return; }
+    followWho().then(function () { whoEvery = 3000; }, function () { whoEvery = Math.min(30000, whoEvery * 2); })
+      .then(function () { setTimeout(followWhoTick, whoEvery); });
+  }
   function followWho() {
-    if (NOBODY) return;
-    api("GET", "/api/who").then(function (j) {
-      var w = j && j.who;
-      if (!w || w === bridgeWho) return;
-      var first = bridgeWho === null;
-      bridgeWho = w;
-      if (first || w === who) return;   // the first answer only sets the baseline
-      if (!PEOPLE.some(function (p) { return p.id === w; })) return;
-      who = w; s = 0;
-      try { localStorage.setItem("tvhome.who", who); } catch (e) {}
-      renderShelf();
-      kidSync();
-    }, function () {});
+    if (NOBODY) return Promise.resolve();
+    return api("GET", "/api/who").then(function (j) {
+      try {
+        var w = j && j.who;
+        if (!w || w === bridgeWho) return;
+        var first = bridgeWho === null;
+        bridgeWho = w;
+        if (first || w === who) return;   // the first answer only sets the baseline
+        if (!PEOPLE.some(function (p) { return p.id === w; })) return;
+        who = w; s = 0;
+        try { localStorage.setItem("tvhome.who", who); } catch (e) {}
+        renderShelf();
+        kidSync();
+      } catch (e) { console.error(e); }   // a drawing error is not a bridge failure: no backoff
+    });
   }
 
   // ---------------- kids mode (kids.js, docs/CONFIG.md "Kids mode") ----------------
@@ -2187,7 +2556,7 @@
         var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package;
         var ep = it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
         return '<div class="tile ncard">' +
-          (art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async">' : '<span class="thumb none"></span>') +
+          (art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async" data-pkg="' + esc(pkg || "") + '" onerror="kwArtRetry(this)">' : '<span class="thumb none"></span>') +
           '<div class="t"><div class="nap">' + (pkg && iconUrl(pkg) ? '<img src="' + esc(iconUrl(pkg)) + '" alt="" onerror="this.remove()">' : "") +
           esc(it.app ? it.app.name : "") + "</div><b>" + esc(it.title) + "</b>" + (ep ? "<i>" + esc(ep) + "</i>" : "") +
           (it.progress ? '<span class="nbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "") + "</div></div>";
@@ -2202,7 +2571,7 @@
       var badge = pkg && iconUrl(pkg) ? '<span class="badge"><img src="' + esc(iconUrl(pkg)) + '" alt="" onerror="this.parentNode.remove()"></span>' : "";
       var bar = it.progress ? '<span class="bar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "";
       return '<div class="tile show"><div class="face">' +
-        (art ? '<img src="' + esc(art) + '" alt="" decoding="async">' : '<span class="no-art">' + esc(it.title) + "</span>") +
+        (art ? '<img src="' + esc(art) + '" alt="" decoding="async" data-pkg="' + esc(pkg || "") + '" data-title="' + esc(it.title) + '" onerror="kwArtRetry(this)">' : '<span class="no-art">' + esc(it.title) + "</span>") +
         badge + bar + '</div><div class="caption"><b>' + esc(it.title) + "</b><span>" + esc(subtitle(it)) + "</span></div></div>";
     }).join("");
     shelfEls = Array.prototype.slice.call(track.children);
@@ -2309,6 +2678,19 @@
   // the remaining days are there to use by hand (the quick button does the Extend for you).
   function devOn() { return devCan() && TVCFG.extend_devmode !== false; }
   function devItem() { return { kind: "devmode", name: t("dev_app"), package: "com.palmdts.devmode" }; }
+  // The Inputs tile (couch-tv #154): opens the same Input menu as the Input quick button, so HDMI is one press from where
+  // the apps are. Only where that menu has something to open.
+  function inputsCan() { return !(OFFLINE && !nativeInputs() && !inputList().length); }
+  // asked once: the list of inputs comes from Android, and a TV does not grow a port while it is on
+  var inputsSeen = null;
+  function inputsHere() {
+    if (inputsSeen === null) inputsSeen = inputList().length > 0;
+    return inputsSeen;
+  }
+  function inputsTileItem() {
+    return INPUT_TILE && inputsCan() ? { kind: "inputs", name: t("input"), package: "inputs:menu" } : null;
+  }
+
   function toolItems() {
     var list = [];
     if (smartOn()) list.push(smartItem());
@@ -2361,6 +2743,8 @@
     var extra = apps.filter(tucked);
     var inputs = resolveInputs();
     list = list.concat(inputs);
+    var inTile = inputsTileItem();
+    if (inTile) list.push(inTile);
     data.screens.forEach(function (sc) { list.push({ kind: "screen", id: sc.id, name: sc.name, ready: sc.ready, note: sc.note, noteKey: sc.note_key, noteVars: sc.note_vars }); });
     var tools = toolItems();
     if (expanded) return list.concat(extra, tools);
@@ -2401,6 +2785,12 @@
   function dockList() {
     var arr = arrangeItems();
     var list = expanded ? arr.items.slice() : arr.items.slice(0, arr.line);
+    // the TV's inputs (HDMI and the rest) after the apps, before Settings: one press away, and the first place stays the favourite app's
+    var inTile = inputsTileItem();
+    if (inTile) {
+      if (!expanded && list.length >= DOCK_APPS) list = list.slice(0, DOCK_APPS - 1);   // it takes one place, like a pinned input
+      list.push(inTile);
+    }
     list = list.concat(toolItems());
     if (!expanded && !(STANDALONE && !data.apps.length)) list.push(moreItem());   // standalone: no app list behind it
     return list;
@@ -2461,7 +2851,7 @@
   function holdApp() {
     var a = gridItems[g];
     if (!a || a.kind === "more") return false;
-    if (a.kind === "gear" || a.kind === "smart" || a.kind === "devmode" || a.kind === "screen") { flash(t("stays_put", { name: a.name })); return true; }
+    if (a.kind === "gear" || a.kind === "inputs" || a.kind === "smart" || a.kind === "devmode" || a.kind === "screen") { flash(t("stays_put", { name: a.name })); return true; }
     if (a.kind !== "app") return startMove();
     openAppMenu(a);
     return true;
@@ -2540,8 +2930,7 @@
       return '<div class="grow' + (i === smI ? " focus" : "") + '" role="menuitem"><span><b>' + esc(it.label) + "</b></span></div>";
     }).join("");
     pop.classList.add("on");
-    document.documentElement.classList.add("apping");
-    hintFlash = t("ctx_hint"); renderHint();
+    document.documentElement.classList.add("shelfmenu");
     var el = shelfEls[s], rem = innerWidth / 120;
     if (el) {
       var b = el.getBoundingClientRect(), w = pop.offsetWidth;
@@ -2551,8 +2940,7 @@
   }
   function closeShelfMenu() {
     $("app-pop").classList.remove("on");
-    document.documentElement.classList.remove("apping");
-    hintFlash = "";
+    document.documentElement.classList.remove("shelfmenu");
     if (zone === "shelfmenu") zone = "shelf";
   }
   function doShelfMenu() {
@@ -2600,7 +2988,7 @@
         zone = "shelf";
       }
       paintFocus();
-      flash(t("removed") || "Removed");
+      status(t("removed") || "Removed");
     };
 
     if (card) {
@@ -2718,6 +3106,7 @@
     var face;
     if (it.kind === "screen") face = '<div class="face tool">' + ICONS.screen + "</div>";
     else if (it.kind === "input") face = inputFace(it);
+    else if (it.kind === "inputs") face = '<div class="face tool">' + ICONS.input + "</div>";
     else if (it.kind === "more") face = '<div class="face tool">' + ICONS.more + "</div>";
     else if (it.kind === "gear") face = '<div class="face tool">' + ICONS.gear + "</div>";
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
@@ -2728,11 +3117,29 @@
     return '<div class="' + cls + '">' + face + dotHTML(it) + '<div class="label">' + esc(it.name) + "</div></div>";
   }
 
+  // Classic and OLED: eight tiles to a row, and only the first rows fit under the clock. When More apps
+  // lists more than that, the grid slides up by whole rows so the tile under the remote stays on the
+  // screen (#203: with 15+ apps the focus went below the screen and nothing scrolled). The Keep watching
+  // row and the header (clock, people, quick buttons) fade out while the grid is up, since it slides under them.
+  function classicScroll(apps, el) {
+    var shift = 0, step = 0;
+    if (gridEls.length > GRID_COLS && (zone === "grid" || zone === "gear" || zone === "appmenu")) {
+      step = gridEls[GRID_COLS].offsetTop - gridEls[0].offsetTop;   // a tile row and the gap under it
+      var rem = innerWidth / 120, tileH = gridEls[0].offsetHeight;
+      // the last row that fits: its tile, the name under it and a margin must end above the screen's edge
+      var fit = step > 0 ? Math.max(1, Math.floor((innerHeight - 6 * rem - tileH - apps.offsetTop) / step) + 1) : 1;
+      shift = Math.max(0, Math.floor(g / GRID_COLS) - (fit - 1)) * step;
+    }
+    el.classList.toggle("grid-scrolled", shift > 0);
+    apps.style.transform = shift > 0 ? "translateY(-" + shift + "px)" : "";
+  }
+
   function appHTML(it) {
     if (NIGHT) return dockHTML(it);
     var face;
     if (it.kind === "screen") face = '<div class="face tool">' + ICONS.screen + "</div>";
     else if (it.kind === "input") face = inputFace(it);
+    else if (it.kind === "inputs") face = '<div class="face tool">' + ICONS.input + "</div>";
     else if (it.kind === "more") face = '<div class="face tool">' + ICONS.more + "</div>";
     else if (it.kind === "gear") face = '<div class="face tool">' + ICONS.gear + "</div>";
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
@@ -2750,6 +3157,78 @@
     return "";
   }
 
+  // Put the tiles for these HTML strings in the grid, in order, keeping every tile that is already
+  // there with the same HTML instead of making it again. Rebuilding them all made each icon go blank
+  // and draw again whenever More apps opened or closed (an LG OLED65CX decodes every new <img> anew).
+  // A kept tile gets back the classes it was made with (focus, pressed, off-window, end-row and the
+  // like are put on again after this) and loses the dock's magnify transform (magnify sets it again).
+  // Tiles taken out of the grid (More apps folded away) wait here, out of the page, for the next time
+  // they are wanted, so opening More apps again does not make and draw their icons again.
+  var tileCache = {}, tileCached = 0;
+  function makeTile(html) {
+    var tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    var made = tmp.firstChild;
+    made._html = html; made._cls = made.className;
+    return made;
+  }
+  function cachePut(el) {
+    if (tileCached >= 300) { tileCache = {}; tileCached = 0; }   // apps came and went a lot: start again
+    (tileCache[el._html] = tileCache[el._html] || []).push(el);
+    tileCached++;
+  }
+  function cacheTake(html) {
+    var a = tileCache[html];
+    while (a && a.length) {
+      var el = a.shift(); tileCached--;
+      // an icon that failed while out of the page never reached the error handler (it listens on the
+      // page), so it would stay a broken picture: make that tile again instead
+      var im = el.querySelector("img");
+      if (!(im && im.complete && !im.naturalWidth)) return el;
+    }
+    return null;
+  }
+  function placeTiles(grid, htmls) {
+    var pool = {}, kids = grid.children, i, el;
+    for (i = 0; i < kids.length; i++) {
+      el = kids[i];
+      if (el._html !== undefined) (pool[el._html] = pool[el._html] || []).push(el);
+    }
+    var els = htmls.map(function (html) {
+      var old = (pool[html] && pool[html].shift()) || cacheTake(html);
+      if (old) { old.className = old._cls; old.style.transform = ""; return old; }
+      return makeTile(html);
+    });
+    // move only what is out of place, so tiles that stay put are not taken out of the page
+    els.forEach(function (want, at) { if (kids[at] !== want) grid.insertBefore(want, kids[at] || null); });
+    while (kids.length > els.length) {
+      el = grid.removeChild(kids[kids.length - 1]);
+      if (el._html !== undefined) cachePut(el);
+    }
+    return els;
+  }
+  // A little after the dock is drawn, make the tiles More apps will show and decode their icons, out
+  // of the page, so even the first Down into More apps finds them ready.
+  var warmTimer = 0;
+  function warmMoreApps() {
+    clearTimeout(warmTimer);
+    warmTimer = setTimeout(function () {
+      if (expanded || lift || !gridItems.some(function (x) { return x.kind === "more"; })) return;
+      var htmls;
+      expanded = true;
+      try { htmls = gridList().map(appHTML); } catch (e) { htmls = []; } finally { expanded = false; }
+      var have = {}, kids = $("grid").children, i;
+      for (i = 0; i < kids.length; i++) have[kids[i]._html] = (have[kids[i]._html] || 0) + 1;
+      htmls.forEach(function (html) {
+        if (have[html]) { have[html]--; return; }
+        if (tileCache[html] && tileCache[html].length) return;
+        var el = makeTile(html), im = el.querySelector("img");
+        cachePut(el);
+        if (im && im.decode) im.decode().then(null, function () {});
+      });
+    }, 2000);
+  }
+
   function renderGrid() {
     document.documentElement.classList.toggle("expanded", expanded);
     document.documentElement.classList.toggle("lifting", !!lift);
@@ -2759,8 +3238,7 @@
       GRID_COLS = Math.max(1, Math.min(12, gridItems.length));
       $("grid").style.gridTemplateColumns = "repeat(" + GRID_COLS + ", 7rem)";
     }
-    $("grid").innerHTML = gridItems.map(appHTML).join("");
-    gridEls = Array.prototype.slice.call($("grid").children);
+    gridEls = placeTiles($("grid"), gridItems.map(appHTML));
     if (OLD_ENGINE) {
       // no grid: app.css wraps the tiles in a flex box. The Night dock is exactly as wide as GRID_COLS
       // tiles and their gaps (its padding too); Classic and OLED fill the width the grid would, as the
@@ -2776,6 +3254,7 @@
     }
     clearIcons();
     renderHint();
+    if (!expanded) warmMoreApps();
   }
 
   // Glass app icons, Apple's clear style (#25): each icon's glyph without its background
@@ -2829,6 +3308,7 @@
     if (zone === "smart") { window.smartHome.paint(); return; }
     if (zone === "ambient") { renderAmbientMusic(); return; }
     clearFocus();
+    if (!NIGHT) classicScroll($("apps-section"), document.documentElement);
     renderHint();
     if (npVisible()) renderNp();   // its buttons carry the focus only while zone is "np"
     if (zone === "gear") { if (gridEls[g]) gridEls[g].classList.add("focus"); renderGear(); return; }
@@ -2836,7 +3316,11 @@
     if (zone === "shelfmenu") { if (shelfEls[s]) shelfEls[s].classList.add("focus"); renderShelfMenu(); return; }
     if (zone === "updask") { renderAsk(); return; }
     if (zone === "menu") { renderMenu(); return; }
-    if (zone === "inputs") { if (quickEls[qi]) quickEls[qi].classList.add("focus"); renderInputMenu(); return; }
+    if (zone === "inputs") {
+      var from = inFrom === "grid" ? gridEls[g] : quickEls[qi];
+      if (from) from.classList.add("focus");
+      renderInputMenu(); return;
+    }
     if (zone === "pmenu") { renderPop(); $("people").classList.add("focus"); return; }
     if (zone === "np") {
       if (!npReach()) { zone = shelfEls.length ? "shelf" : "grid"; paintFocus(); return; }
@@ -2907,7 +3391,7 @@
     if (zone === "settings") { setMove(dx, dy); return; }
     if (zone === "welcome") { if (window.HalalWelcome) window.HalalWelcome.move(dx, dy); return; }
     if (zone === "smart") { window.smartHome.move(dx, dy); return; }
-    if (zone === "gear") { if (dy) { gi = Math.max(0, Math.min(1, gi + dy)); renderGear(); } return; }
+    if (zone === "gear") { if (dy) { gi = Math.max(0, Math.min(gearItems().length - 1, gi + dy)); renderGear(); } return; }
     if (zone === "appmenu") { if (dy) { amI = Math.max(0, Math.min(amItems.length - 1, amI + dy)); renderAppMenu(); } return; }
     if (zone === "shelfmenu") { if (dy) { smI = Math.max(0, Math.min(smItems.length - 1, smI + dy)); renderShelfMenu(); } return; }
     if (zone === "updask") { if (dy) { ai = Math.max(0, Math.min(1, ai + dy)); renderAsk(); } return; }
@@ -2998,9 +3482,26 @@
       }
     } else {
       var row = Math.floor(g / GRID_COLS), lastRow = Math.floor((gridEls.length - 1) / GRID_COLS);
-      if (dx) {
-        var nx = g + dx;
-        if (nx >= 0 && nx < gridEls.length && Math.floor(nx / GRID_COLS) === row) g = nx;
+      if (dx && gridEls.length) {
+        // More apps: left/right run through every app line by line and wrap from the last to
+        // the first; the dock (one row): they wrap within the row (#167).
+        var n = gridEls.length;
+        if (expanded) g = (g + dx + n) % n;
+        else {
+          var first = row * GRID_COLS, last = Math.min(n, first + GRID_COLS) - 1;
+          var nx = g + dx;
+          g = nx > last ? first : nx < first ? last : nx;
+        }
+      } else if (dy < 0 && row === 0 && expanded) {
+        // Up from the top row of More apps folds it back to the dock first, the next Up leaves it:
+        // on the same app if it is in the dock, else the app it was opened from, else More apps
+        var was = gridItems[g] ? gridKey(gridItems[g]) : null, from = dockBack;
+        expanded = false; dockBack = null; renderGrid();
+        var pick = function (key) { var at = -1; if (key) gridItems.forEach(function (x, i) { if (at < 0 && gridKey(x) === key) at = i; }); return at; };
+        var at = pick(was);
+        if (at < 0) at = pick(from);
+        if (at < 0) gridItems.forEach(function (x, i) { if (at < 0 && x.kind === "more") at = i; });
+        zone = "grid"; g = Math.max(0, at);
       } else if (dy < 0 && row === 0) {
         if (cards.length) zone = "shelf";
         else if (npReach()) {
@@ -3029,6 +3530,65 @@
         gridItems.forEach(function (x, i) { if (at < 0 && gridKey(x) === dockBack) at = i; });
         g = at >= 0 ? at : Math.min(g, gridEls.length - 1);
       }
+    }
+    paintFocus();
+  }
+
+  // ---------------- going round at the ends ----------------
+  // A single press of an arrow at the end of a row or a list goes round to the other end: left on the
+  // first app lands on More apps, down on the last row of a Home settings list lands on its first row.
+  // It happens when the key is let go, and only for a press that did one thing: holding an arrow still
+  // runs to the end and stops there, even when it starts at the end. Some remotes send a held arrow
+  // as more key downs that are not marked as repeats, so every key down of the same arrow before it
+  // is let go counts as the same press (arrowPress), and a press longer than HOLD_MS never goes round.
+  var wrapPending = null, arrowPress = null;
+  // is this key down the arrow of the press still going (held), rather than a new press?
+  function arrowAgain(p, dir, now, repeat) { return !!(repeat || (p && p.dir === dir && now - p.last < 1000)); }
+  function navState() {
+    return [zone, g, s, pi, qi, npI, menuI, pmi, gi, amI, smI, ai, inI, ambI, expanded, !!lift, plift,
+      SET.col, SET.sec, SET.ri, !!SET.lift, !!SET.sub, SET.peeks || 0].join("|");   // peeks: a scroll with no row to move to is a move, not an end
+  }
+  // where a list of n entries goes round to: forwards to the first, backwards to the last
+  function wrapIndex(n, d) { return d > 0 ? 0 : Math.max(0, n - 1); }
+  function wrapRound(dx, dy) {
+    if (document.documentElement.dir === "rtl") dx = -dx;
+    if (lift || plift || SET.lift) return;   // carrying something: the ends stay the ends
+    if (zone === "smart" || zone === "ambient") return;   // they keep their own focus
+    var d = dy || dx;
+    if (zone === "settings") {
+      if (!dy) return;   // left and right change a value or the column
+      if (SET.col === "secs") {
+        var n = wrapIndex(SECS.length, dy);
+        if (n !== SET.sec) { SET.sec = n; SET.sub = null; SET.msg = ""; SET.keyFocus = null; SET.ri = 0; }
+      } else {
+        var rows = rowsNow(), r = stepRow(rows, dy > 0 ? -1 : rows.length, dy);
+        if (r >= 0 && r < rows.length) { SET.ri = r; SET.keyFocus = rows[r].key; }
+      }
+      renderSettings();
+      return;
+    }
+    if (zone === "gear") { if (dy) { gi = wrapIndex(gearItems().length, dy); renderGear(); } return; }
+    if (zone === "appmenu") { if (dy) { amI = wrapIndex(amItems.length, dy); renderAppMenu(); } return; }
+    if (zone === "shelfmenu") { if (dy) { smI = wrapIndex(smItems.length, dy); renderShelfMenu(); } return; }
+    if (zone === "updask") { if (dy) { ai = wrapIndex(2, dy); renderAsk(); } return; }
+    if (zone === "inputs") { if (dy) { inI = wrapIndex(inItems.length, dy); renderInputMenu(); } return; }
+    if (zone === "pmenu") { if (dy) { pmi = wrapIndex(PEOPLE.length, dy); renderPop(); } return; }
+    if (zone === "menu") { menuI = wrapIndex(SLEEP_CHOICES.length, d); paintFocus(); return; }
+    if (zone === "grid") {
+      if (dx) {   // along the row: the first app and the last tile (More apps) meet
+        var first = Math.floor(g / GRID_COLS) * GRID_COLS;
+        g = dx > 0 ? first : Math.min(first + GRID_COLS, gridEls.length) - 1;
+      } else if (dy > 0) {   // down from the very bottom: back to the top of the home
+        if (peopleOn()) toPeople();
+        else if (hasQuick()) { zone = "quick"; qi = 0; }
+        else if (shelfEls.length && !(NIGHT && expanded)) { zone = "shelf"; s = 0; }
+        else g = g % GRID_COLS;
+      }
+    } else if (zone === "shelf") {
+      if (dx) s = wrapIndex(shelfEls.length, dx);
+      else if (dy < 0 && gridEls.length) { zone = "grid"; g = 0; }   // nothing above the cards: round to the apps
+    } else if (zone === "people" || zone === "quick" || zone === "np") {
+      if (dy < 0 && gridEls.length) { zone = "grid"; g = 0; }      // up from the very top: round to the apps
     }
     paintFocus();
   }
@@ -3143,7 +3703,7 @@
     if (zone === "settings") { setActivate(); return; }
     if (zone === "welcome") { if (window.HalalWelcome) window.HalalWelcome.ok(); return; }
     if (zone === "smart") { window.smartHome.ok(); return; }
-    if (zone === "gear") { if (gi === 0) openSettings(); else openTvSettings(); return; }
+    if (zone === "gear") { var gIt = gearItems()[gi]; if (gIt) gIt.act(); return; }
     if (zone === "appmenu") { doAppMenu(); return; }
     if (zone === "shelfmenu") { doShelfMenu(); return; }
     if (zone === "updask") { answerAsk(ai === 0); return; }
@@ -3190,6 +3750,7 @@
     if (!a) return;
     if (a.kind === "more") { dockBack = null; expanded = true; renderGrid(); paintFocus(); return; }
     if (a.kind === "gear") { openGear(); return; }
+    if (a.kind === "inputs") { openInputs(); return; }
     if (a.kind === "smart") { openSmart(); return; }
     if (a.kind === "devmode") { openDevMode(); return; }
     if (a.kind === "input") {
@@ -3223,8 +3784,26 @@
   function openSmart() { zone = "smart"; clearFocus(); window.smartHome.open(); }
   function closeSmart() { window.smartHome.close(); zone = "grid"; }
 
-  // ---------------- the gear tile's menu: Home settings or the TV's own settings ----------------
+  // ---------------- the gear tile's menu: Home settings, the TV's own settings, and quick controls ----------------
   var gi = 0;
+  // Home settings and TV settings always; then, where the TV or the on-TV app can do it (#200), Wi-Fi,
+  // Bluetooth and Screen off. They open the same screens and do the same thing as their quick buttons,
+  // so the Settings key reaches them even when the quick row is off. Nothing is toggled from here:
+  // Android keeps Wi-Fi, Bluetooth and brightness to the system screens on Android TV 10 and newer.
+  function gearItems() {
+    var items = [
+      { ic: ICONS.sliders, ti: t("gear_home"), sub: updReady() ? t("upd_gear", { v: UPD.latest, c: UPD.current || "" }) : t("gear_home_sub"), act: openSettings },
+      { ic: ICONS.gear, ti: t("gear_tv"), sub: t("gear_tv_sub"), act: openTvSettings }
+    ];
+    // Halal TV: the code that turns a phone into the remote, one press from the gear
+    if (TV && TV.facts) items.push({ ic: ICONS.phone, ti: t("phone_row"), sub: t("phone_row_sub"), act: function () { closeGear(); openWelcome("phone"); } });
+    if (nativeSettingsScreen() || (ON_TV && !OFFLINE)) {
+      items.push({ ic: ICONS.network, ti: t("network"), sub: t("net_sub"), act: function () { closeGear(); paintFocus(); openSettingsScreen("network"); } });
+      items.push({ ic: ICONS.bluetooth, ti: t("bluetooth"), sub: t("bt_sub"), act: function () { closeGear(); paintFocus(); openSettingsScreen("bluetooth"); } });
+    }
+    items.push({ ic: ICONS.screen_off, ti: t("screen_off"), sub: "", act: function () { closeGear(); paintFocus(); toggleScreenOff(true); } });
+    return items;
+  }
   function openGear() {
     zone = "gear"; gi = 0;
     renderGear();
@@ -3236,18 +3815,24 @@
     keep("tvhome.devmode.asked", String(Date.now()));
     if (TV && TV.launch) TV.launch("com.palmdts.devmode");
   }
+  // the gear tile if the dock shows one, else the tile the focus is on
+  function gearAnchor() {
+    for (var i = 0; i < gridItems.length; i++) if (gridItems[i].kind === "gear" && gridEls[i]) return i;
+    return g;
+  }
   function renderGear() {
     var pop = $("gear-pop");
-    var items = [[ICONS.sliders, t("gear_home"), updReady() ? t("upd_gear", { v: UPD.latest }) : t("gear_home_sub")],
-      [ICONS.gear, t("gear_tv"), t("gear_tv_sub")]];
+    var items = gearItems();
+    if (gi >= items.length) gi = items.length - 1;
     pop.innerHTML = items.map(function (it, i) {
-      return '<div class="grow' + (i === gi ? " focus" : "") + '" role="menuitem"><i>' + it[0] + "</i><span><b>" + esc(it[1]) +
-        "</b><small>" + esc(it[2]) + "</small></span></div>";
+      return '<div class="grow' + (i === gi ? " focus" : "") + '" role="menuitem"><i>' + it.ic + "</i><span><b>" + esc(it.ti) +
+        "</b>" + (it.sub ? "<small>" + esc(it.sub) + "</small>" : "") + "</span></div>";
     }).join("");
     pop.classList.add("on");
     document.documentElement.classList.add("gearing");
-    // above the gear tile, kept inside the screen's safe area
-    var el = gridEls[g], rem = innerWidth / 120;
+    // above the gear tile (wherever the focus is, so the Settings key always opens it in the same place),
+    // kept inside the screen's safe area
+    var el = gridEls[gearAnchor()], rem = innerWidth / 120;
     if (el) {
       var b = el.getBoundingClientRect(), w = pop.offsetWidth;
       pop.style.left = Math.max(5 * rem, Math.min(innerWidth - w - 5 * rem, b.left + b.width / 2 - w / 2)) + "px";
@@ -3415,7 +4000,7 @@
     if (!P || !el) return;
     var now = new Date(), html = "";
     try { html = P.cardHTML(ST, WXCFG, now, CLOCK24); } catch (e) { html = ""; }
-    if (force || html !== prayerShown) { el.innerHTML = html; prayerShown = html; fitDate(); }
+    if (force || html !== prayerShown) { el.innerHTML = html; prayerShown = html; document.documentElement.classList.toggle("has-prayer", !!html); fitDate(); }
     fitPrayer();
     var line = "";
     try { line = P.lineText(ST, WXCFG, now, CLOCK24); } catch (e) {}
@@ -3773,6 +4358,10 @@
       if (!KW_ON) { data.shows = []; shelfEls = []; s = 0; }
       renderShelf(); renderNp();
     } });
+    // an Inputs tile in the dock (home.input_tile), HDMI one press from the apps (couch-tv #154)
+    if (inputsCan()) rows.push({ kind: "toggle", key: "input-tile", label: t("input_tile"), sub: t("input_tile_sub"), value: INPUT_TILE ? t("on") : t("off"), act: function () {
+      INPUT_TILE = !INPUT_TILE; ST.input_tile = INPUT_TILE; saveSettings(); renderGrid();
+    } });
     rows.push({ kind: "toggle", key: "lighter", label: t("lighter"), value: LIGHTER ? t("on") : t("off"), act: function () {
       LIGHTER = !LIGHTER; ST.lighter = LIGHTER; saveSettings();
       document.documentElement.classList.toggle("lighter", LIGHTER); ambientSync(); movingTiles(); renderShelf(); paintFocus();
@@ -3969,7 +4558,14 @@
     if (!NIGHT) rows.push(info("apps-classic", t("apps_classic")));
     return rows;
   }
-  function setHidden(list) { HIDDEN_TV = list; ST.hidden_apps = list.slice(); saveSettings(); }
+  function setHidden(list) {
+    HIDDEN_TV = list; ST.hidden_apps = list.slice(); saveSettings();
+    // a hidden app's shows leave Keep watching with it (an app nobody signed in to still offers its own, couch-tv #504)
+    Object.keys(data.showsBy || {}).forEach(function (p) {
+      data.showsBy[p] = (data.showsBy[p] || []).filter(function (it) { return list.indexOf((it.app && it.app.package) || it.package || "") < 0; });
+    });
+    renderShelf();
+  }
   // OK on an app: home, then More apps, then hidden, then back on home (a screen skips hidden).
   function cycleApp(pkg) {
     var h = HIDDEN_TV.indexOf(pkg);
@@ -4468,6 +5064,7 @@
       renderSettings();
       return;
     }
+    var hadConfirm = SET.confirm;
     SET.confirm = null;
     if (SET.col === "secs") {
       if (dy) {
@@ -4475,13 +5072,45 @@
         if (n !== SET.sec) { SET.sec = n; SET.sub = null; SET.msg = ""; SET.keyFocus = null; SET.ri = 0; }
       } else if (dx > 0) enterRows();
     } else if (dy) {
-      SET.ri = stepRow(rows, SET.ri, dy);
+      var to = stepRow(rows, SET.ri, dy);
+      // No row to move to, but lines out of view that way (the update steps sit above the first
+      // button, Check for updates now): scroll them into view and keep the focus where it is (a TCL,
+      // 20 Nov 2026: step 1 was off the top and Up could not reach it).
+      var lb = $("set-rows");
+      if (to === SET.ri && lb && (dy < 0 ? lb.scrollTop > 0 : lb.scrollTop + lb.clientHeight < lb.scrollHeight - 1)) {
+        SET.peek = dy;   // renderSettings scrolls, after it has rebuilt the list
+        SET.peeks = (SET.peeks || 0) + 1;   // so the press does not also go round to the other end
+      }
+      var from = SET.ri;
+      SET.ri = to;
       SET.keyFocus = rows[SET.ri] ? rows[SET.ri].key : null;
+      if (to !== from && !hadConfirm && !SET.peek && moveFocusInPlace(rows, from, to)) return;
     } else if (dx && rows[SET.ri] && rows[SET.ri].adjust) {
       rows[SET.ri].adjust(document.documentElement.dir === "rtl" ? -dx : dx);
       SET.keyFocus = rows[SET.ri].key;
     } else if (dx < 0) leaveRows();
     renderSettings();
+  }
+  // Up or Down inside the same list only moves the focus: move the "focus" class from one row to
+  // the other and scroll, instead of rebuilding every row. A full rebuild cost 80 to 190 ms a press
+  // on an LG OLED65CX (webOS 5, 2020), with every app icon in the Apps list made again, so presses
+  // landed late and the labels jumped; the home's own rows take 20 to 40 ms there. Anything that
+  // changes a row's text (a confirm, a lifted row, another page) still goes through renderSettings.
+  function moveFocusInPlace(rows, from, to) {
+    var box = $("set-rows");
+    if (!box || SET.col !== "rows" || SET.lift || SET.typing || box.children.length !== rows.length) return false;
+    var a = box.children[from], b = box.children[to];
+    if (!b || !/\bsrow\b/.test(b.className) || !focusable(rows[to])) return false;
+    if (a) a.classList.remove("focus");
+    b.classList.add("focus");
+    SET.peeked = null;
+    var cur = rows[to];
+    $("set-hint").textContent = cur && cur.move ? t("hint_rows_move") : cur && cur.adjust ? t("hint_slider") : t("hint_rows");
+    // the same "a quarter of the list from either edge" rule as renderSettings
+    var top = b.offsetTop, bottom = top + b.offsetHeight, view = box.clientHeight, edge = view / 4;
+    if (top - edge < box.scrollTop) box.scrollTop = Math.max(0, top - edge);
+    else if (bottom + edge > box.scrollTop + view) box.scrollTop = bottom + edge - view;
+    return true;
   }
   function setActivate() {
     if (SET.lift) { dropRow(); return; }
@@ -4527,7 +5156,8 @@
     var cls = "srow k-" + r.kind + (f ? " focus" : "") + (lifted ? " lifted" : "") + (r.danger ? " danger" : "");
     var lead = "";
     if (r.avatar) lead = avatarHTML(r.avatar);
-    else if (r.icon && iconUrl(r.icon)) lead = '<img class="sicon" src="' + esc(iconUrl(r.icon)) + '" alt="" onerror="this.remove()">';
+    // a logo that fails becomes the first letter in the same box, so the label never slides over (couch-tv: rows jumped on every redraw)
+    else if (r.icon && iconUrl(r.icon)) lead = '<img class="sicon" src="' + esc(iconUrl(r.icon)) + '" alt="" onerror="iconLetter(this)" data-n="' + esc((r.label || "?").charAt(0).toUpperCase()) + '">';
     else if (r.kind === "item") lead = '<span class="sicon none">' + (r.icon.indexOf("screen:") === 0 ? ICONS.screen : esc((r.label || "?").charAt(0).toUpperCase())) + "</span>";
     else if (r.thumb) lead = '<img class="sthumb" src="' + esc(r.thumb) + '" alt="" decoding="async" onerror="this.remove()">';
     var label = SET.confirm === r.key ? r.confirmText || t("confirm_remove") : r.label;
@@ -4572,7 +5202,12 @@
     // without animating, so only the small step to the next row is smooth. A different list
     // (another section or page) starts at the top.
     var listId = SET.sec + "|" + $("set-head").textContent + "|" + $("set-crumb").textContent;
-    var keep = box.getAttribute("data-list") === listId ? box.scrollTop : 0;
+    var fresh = box.getAttribute("data-list") !== listId;
+    var keep = fresh ? 0 : box.scrollTop;
+    var pk = fresh ? 0 : SET.peek || 0;   // read and cleared here, so it never carries to another page
+    SET.peek = 0;
+    if (pk) SET.peeked = listId + "|" + SET.ri;
+    else if (SET.peeked !== listId + "|" + SET.ri) SET.peeked = null;
     box.setAttribute("data-list", listId);
     box.innerHTML = rows.map(rowHTML).join("");
     box.style.scrollBehavior = "auto";
@@ -4587,9 +5222,26 @@
     // when it gets closer, so short lists and their headings never move
     var f = box.querySelector(".srow.focus");
     if (!f) { box.scrollTop = 0; return; }
+    // Up or Down just scrolled lines into view with no row to move to: leave the list there. It goes at least as far that
+    // way as the focused row needs to be on screen: keep is where a smooth scroll still under way had got to, not where it
+    // was going, so Down pressed fast on the last row stopped with that row under the bottom edge for good (couch-tv).
+    if (pk) {
+      var go = keep + pk * Math.round(box.clientHeight * 0.6), ft = f.offsetTop, fv = box.clientHeight, fe = fv / 4;
+      go = pk > 0 ? Math.max(go, ft + f.offsetHeight + fe - fv) : Math.min(go, ft - fe);
+      box.scrollTop = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, go));
+      return;
+    }
+    // a redraw for news (an update check, the calendar) while someone reads what they scrolled to:
+    // leave the list where they put it until the focus moves to another row
+    if (SET.peeked) return;
     var top = f.offsetTop, bottom = top + f.offsetHeight, view = box.clientHeight, edge = view / 4;
     // lines to read under the last row (the year's events, a source): the last press shows them, as no row leads there (Halal TV)
     if (SET.col === "rows" && stepRow(rows, SET.ri, 1) === SET.ri && SET.ri < rows.length - 1) { box.scrollTop = Math.min(top - f.offsetHeight / 2, box.scrollHeight - view); return; }
+    // a page just opened whose first button is low down: if it is on screen from the top, start at
+    // the top, so the lines above it (the update steps) are read first. The list's bottom padding is
+    // its fade, so a button there would show half faded: it does not count as on screen.
+    var fade = parseFloat(getComputedStyle(box).paddingBottom) || 0;
+    if (fresh && bottom <= view - fade) return;
     if (top - edge < box.scrollTop) box.scrollTop = Math.max(0, top - edge);
     else if (bottom + edge > box.scrollTop + view) box.scrollTop = bottom + edge - view;
   }
@@ -4642,6 +5294,13 @@
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
       o.connect(g); g.connect(AC.destination);
       o.start(now); o.stop(now + 0.1);
+    } catch (e) {}
+  }
+  function warmSound() {
+    if (!SOUND || SOUND_STYLE !== "soft" || AC) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) AC = new Ctx();   // may start suspended until a key is pressed; softTick resumes it
     } catch (e) {}
   }
   function blip(dx, dy) {
@@ -4792,18 +5451,29 @@
     paintFocus();
     return true;
   }
-  if (HAS_POINTER) {
+  // An Android TV or box with an air mouse remote, or a USB mouse (couch-tv g29): the pointer is switched on the first
+  // time it really moves over the home, so a click opens a tile, a dock app or a settings row as OK does. A TV that
+  // never sends a moving pointer stays arrows only.
+  function pointerWakes(e) {
+    if (HAS_POINTER) return true;
+    if (!(Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 0)) return false;
+    HAS_POINTER = true;
+    document.documentElement.classList.add("has-pointer");
+    return true;
+  }
+  {
     document.addEventListener("mousemove", function (e) {
       // Chrome sends a mousemove with no movement after the page moves under a parked pointer:
       // that must not pull focus back from the arrow keys
       if (e.movementX === 0 && e.movementY === 0) return;
+      if (!pointerWakes(e)) return;
       if (kidsOn()) return;
       var p = pointAt(e.target);
       if (p) { touched = true; pointTo(p); }
     });
     // the wheel (or two fingers on the phone's touchpad) scrolls Home settings' list
     document.addEventListener("wheel", function (e) {
-      if (zone !== "settings" || SET.typing) return;
+      if (!HAS_POINTER || zone !== "settings" || SET.typing) return;
       var box = $("set-rows");
       var d = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? box.clientHeight : 1);
       if (!d) return;
@@ -4813,6 +5483,7 @@
       box.style.scrollBehavior = "";
     }, { passive: false });
     document.addEventListener("click", function (e) {
+      if (!HAS_POINTER) return;   // a click with no pointer moved first (a remote's OK) is not a pointer's
       if (screenOffActive) {
         e.preventDefault();
         e.stopPropagation();
@@ -4900,7 +5571,18 @@
       return;
     }
     var arrow = arrowOf(e);
-    if (arrow) { blip(arrow[0], arrow[1]); move(arrow[0], arrow[1]); }
+    if (arrow) {
+      blip(arrow[0], arrow[1]);
+      // the same arrow again before it was let go is the key being held, marked as a repeat or not
+      var dir = arrow[0] + "," + arrow[1], now = Date.now();
+      var again = arrowAgain(arrowPress, dir, now, e.repeat);
+      if (again && arrowPress) arrowPress.last = now;
+      else arrowPress = { dir: dir, at: now, last: now };
+      // the first key down of a press that moved nothing is at an end: it goes round when let go
+      var before = again ? null : navState();
+      move(arrow[0], arrow[1]);
+      wrapPending = before !== null && navState() === before ? { dx: arrow[0], dy: arrow[1] } : null;
+    }
     else if (isBack(e)) goHome();
     else if (isSettings(e)) { if (!e.repeat) settingsKey(); }   // the remote's own Settings/gear key
     else if (isMenu(e)) { if (!e.repeat) hold(); }   // optional: many remotes have no Menu key
@@ -4916,6 +5598,19 @@
       return;
     }
     if (kidsOn()) { if (isOk(e)) e.preventDefault(); okReset(); return; }
+    var arrow = arrowOf(e);
+    if (arrow) {   // the end of a single press at an end: go round (a held key cleared wrapPending)
+      var w = wrapPending, p = arrowPress;
+      wrapPending = null; arrowPress = null;
+      var quick = p && Date.now() - p.at <= HOLD_MS;
+      if (w && quick && w.dx === arrow[0] && w.dy === arrow[1] && !isTyping()) {
+        e.preventDefault();
+        wrapRound(w.dx, w.dy);
+        ensureFocus();
+        resetIdlePhoto();
+      }
+      return;
+    }
     if (!isOk(e) || isTyping()) return;
     e.preventDefault();
     if (!okDown) return;
@@ -4926,6 +5621,7 @@
     resetIdlePhoto();
   });
   window.addEventListener("blur", okReset);
+  window.addEventListener("blur", function () { wrapPending = null; arrowPress = null; });   // a key let go elsewhere
 
   // ---------------- data ----------------
   function nativeApps() {
@@ -4997,9 +5693,17 @@
     return api("POST", "/api/watch-next", { rows: rows });
   }
 
+  // On Fire OS a return to the home asks for this twice within a moment (the Home button watch's
+  // tv.home, then the launcher's tv.resume); the second ask gets the first's result.
+  var refreshAt = 0, refreshing = null;
   function refresh() {
     // never reshuffle under something being moved, or under the settings screen
     if (lift || zone === "pmenu" || zone === "settings" || zone === "gear" || zone === "smart" || zone === "updask") return Promise.resolve();
+    if (refreshing && Date.now() - refreshAt < 1500) return refreshing;
+    refreshAt = Date.now();
+    return refreshing = refreshNow();
+  }
+  function refreshNow() {
     if (OFFLINE) {
       // only the TV's own apps, in the order last saved; no shows, no Screens
       if (TV) data.apps = sortApps(nativeApps() || []);
@@ -5009,7 +5713,7 @@
       if (TV && TV.watchNext && KW_ON) {
         var wn = [];
         try { wn = JSON.parse(TV.watchNext()) || []; } catch (e) {}
-        var skipPkgs = (window.COUCH_CONFIG && window.COUCH_CONFIG.home && window.COUCH_CONFIG.home.skip_watch_next) || [];
+        var skipPkgs = ((window.COUCH_CONFIG && window.COUCH_CONFIG.home && window.COUCH_CONFIG.home.skip_watch_next) || []).concat(HIDDEN_TV);
         var dismissed = kept("tvhome.dismissed_shows") || [];
         wn = wn.filter(function (it) {
           var pkg = (it.app && it.app.package) || it.package || "";
@@ -5041,7 +5745,7 @@
               var pkg = (it.app && it.app.package) || it.package || "";
               var id = String(it.id || "");
               var sig = pkg + "|" + (it.title || "");
-              return dismissed.indexOf(id) === -1 && dismissed.indexOf(sig) === -1;
+              return HIDDEN_TV.indexOf(pkg) === -1 && dismissed.indexOf(id) === -1 && dismissed.indexOf(sig) === -1;
             });
             data.showsBy[p.id] = items.slice(0, KEEP_MAX);
           });
@@ -5096,11 +5800,23 @@
     noDream: function () { note(t("no_dream")); },
     // the remote's Settings/gear key, caught by the launcher natively (MainActivity.dispatchKeyEvent)
     settingsKey: function () { blip(0, 0); settingsKey(); },
-    resume: function () { toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); sceneVideos(true); refreshMusic(); refreshCards(); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); if (window.HalalWelcome) window.HalalWelcome.resume(); },
+    resume: function () { PAGE_PAUSED = false; clock(); toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); sceneVideos(true); refreshMusic(); refreshCards(); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); if (window.HalalWelcome) window.HalalWelcome.resume(); },
+    // Halal TV: an app came, went or changed (AppList.kt): read the list now, even right after a refresh
+    appsChanged: function () { refreshAt = 0; refresh(); },
+    // Halal TV: words from the phone (HomeActivity.type), into the field that is open on this home; false: none is
+    typed: function (text) {
+      var el = document.activeElement;
+      if (!el || el.tagName !== "INPUT") el = SET.typing ? $("set-input") : $("welcome").querySelector("input");
+      if (!el || !el.offsetWidth) return false;
+      el.value = String(text);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {}
+      return true;
+    },
     // Halal TV: how making this the home screen went (HomeActivity.beginHome): press, done, help, declined
     homeStep: function (s) { homeStep(s); },
     // an app is in front: the video background stops until the home is back
-    pause: function () { saveFocusNow(); pauseVideo(); },
+    pause: function () { saveFocusNow(); PAGE_PAUSED = true; pauseVideo(); },
     // the launcher's file picker has copied the chosen photos into its own storage (Home settings)
     photosAdded: function (names) { photosAdded(names); },
     // the launcher's updater has news (Updater.kt)
@@ -5139,7 +5855,7 @@
     if (updRead() && UPD.supported) SECS.splice(SECS.length - 1, 0, ["updates", "download"]);
     mark("app-start");
     clock();
-    setInterval(clock, 15000);
+    setInterval(clockTick, 15000);
     if (NIGHT) {
       if (window.AmbientWeather) {
         window.AmbientWeather.init($("weather-canvas"), $("ambient-lighting"));
@@ -5152,6 +5868,10 @@
       if (!first && SUN_SYNC) first = sunTargetScene();
       showScene(Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first)));
       if (SCENES.length > 1) setInterval(nextScene, SCENE_MS);
+      // the soft tap's audio context, made while the home is idle: made on the first key press it
+      // cost that press 112 ms on an LG NANO83 (webOS 26), so the first press after every return
+      // from an app lagged
+      setTimeout(warmSound, 2000);
       // the clock font must be in before the glass is measured
       if (document.fonts) document.fonts.load("300 10px Antonio").then(function () { glassShown = ""; clock(); });
       refreshWeather();
@@ -5180,18 +5900,18 @@
     if (welcomeWanted()) openWelcome();
     if (!OFFLINE) refreshQuick();
     refreshMusic();
-    setInterval(refreshMusic, 5000);
+    setInterval(function () { if (!covered()) refreshMusic(); }, 5000);
     updateOledShift();
     setInterval(updateOledShift, 60000);
     setInterval(checkSmartIdle, 10000);
-    setInterval(function () { renderQuick(); refreshBedtimeDim(); }, 30000);
+    setInterval(function () { if (!covered()) { if (!screenOffActive) renderQuick(); refreshBedtimeDim(); } }, 30000);
     // LG: the weekly Developer Mode extend. It asks on screen and stays until answered (this TV's
     // clock screensaver would hide anything that timed out). devResume() records an extend that just
     // happened, so the question is never asked twice.
     setTimeout(devResume, 1500);
     // This TV says who is on its couch first, so what plays here is logged for them (each TV
     // keeps its own); then the lists. Once the home is up: the one-time "tell you about new versions?" question.
-    if (!OFFLINE) setInterval(followWho, 3000);
+    if (!OFFLINE) setTimeout(followWhoTick, 3000);
     // The bridge's choice wins (a phone that just turned the TV on set it); this TV's own memory is
     // only handed over when the bridge has nobody yet.
     var hello = OFFLINE ? Promise.resolve() : api("GET", "/api/who").then(function (j) {

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ground">#FF0E1420</color>
+    <!-- black: a coloured ground showed as a flash between an app and the home (couch-tv 0.13.44) -->
+    <color name="ground">#FF000000</color>
     <style name="Couch" parent="android:Theme.DeviceDefault.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:colorBackground">@color/ground</item>
         <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
 </resources>

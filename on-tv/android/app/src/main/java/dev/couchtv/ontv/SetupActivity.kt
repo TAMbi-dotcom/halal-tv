@@ -102,7 +102,7 @@ class SetupActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { setBackgroundColor(GROUND); addView(col, MATCH_PARENT, WRAP_CONTENT) })
         open.requestFocus()
-        Auth.livePin()
+        Auth.pinForQr(60)
         refresh()
     }
 

@@ -21,12 +21,24 @@ import java.util.concurrent.TimeUnit
  */
 class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
     private val assets = ctx.assets
+    private val peer = ThreadLocal<String?>()
+
+    /** Remembers the socket's own address: a "remote-addr" header sent by the client replaces NanoHTTPD's (couch-tv #386). */
+    override fun createClientHandler(finalAccept: java.net.Socket, inputStream: InputStream): ClientHandler {
+        val addr = finalAccept.inetAddress?.let { if (it.isLoopbackAddress || it.isAnyLocalAddress) "127.0.0.1" else it.hostAddress }
+        return object : ClientHandler(inputStream, finalAccept) {
+            override fun run() { peer.set(addr); try { super.run() } finally { peer.remove() } }
+        }
+    }
+    private fun peerOf(s: IHTTPSession): String? = peer.get() ?: s.remoteIpAddress
 
     override fun useGzipWhenAccepted(r: Response) = false   // gzip would hold back server-sent events
 
     override fun serve(session: IHTTPSession): Response {
-        if (session.uri.startsWith("/api/ws") && session.headers["upgrade"]?.lowercase() == "websocket" && !authed(session))
-            return json(401, err("pair this phone first"))
+        if (session.uri.startsWith("/api/ws") && session.headers["upgrade"]?.lowercase() == "websocket") {
+            if (!ours(session)) return json(403, err("forbidden"))
+            if (!authed(session)) return json(401, err("pair this phone first"))
+        }
         return super.serve(session)
     }
 
@@ -34,6 +46,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
 
     override fun serveHttp(s: IHTTPSession): Response = try {
         val uri = s.uri
+        if (!ours(s)) throw ApiError(403, "forbidden")
         when {
             uri.startsWith("/api/") -> api(s)
             uri == "/setup" || uri == "/setup/" -> asset("www/ontv/setup.html")
@@ -41,7 +54,10 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             uri == "/tv" -> redirect("/tv/")
             uri == "/tv/config.js" -> newFixedLengthResponse(Response.Status.OK, "application/javascript",
                 "window.COUCH_CONFIG = " + Store.publicConfig() + ";\n").noCache()
-            uri.startsWith("/tv/") -> staticOrIndex("www/tv", uri.removePrefix("/tv/"), inject = false)
+            // the home page's files: a 304 when the WebView already has this version's copy (StaticTag, couch-tv 0.13.10)
+            uri.startsWith("/tv/") && StaticTag.unchanged(s.headers["if-none-match"], tvTag) ->
+                newFixedLengthResponse(Response.Status.NOT_MODIFIED, null, "").apply { addHeader("ETag", tvTag) }.noCache()
+            uri.startsWith("/tv/") -> staticOrIndex("www/tv", uri.removePrefix("/tv/"), inject = false).apply { if (status == Response.Status.OK) addHeader("ETag", tvTag) }
             else -> staticOrIndex("www/remote", uri.removePrefix("/"), inject = true)
         }
     } catch (e: ApiError) {
@@ -57,9 +73,15 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         s.headers["authorization"]?.let { if (it.startsWith("Bearer ", true)) return it.substring(7).trim() }
         s.headers["x-couch-token"]?.let { return it }
         s.parameters["token"]?.firstOrNull()?.let { return it }
-        s.headers["cookie"]?.split(';')?.map { it.trim() }?.firstOrNull { it.startsWith("couchtv_token=") }?.let { return it.substringAfter('=') }
+        // The cookie is for the TV's own home page (HomeActivity), whose WebView has no other way to send its token, and for a
+        // phone's pictures of the apps (an <img> sends no header). Nothing else is taken on a cookie alone.
+        if (peerOf(s) == "127.0.0.1" || s.uri == "/api/app-icon")
+            s.headers["cookie"]?.split(';')?.map { it.trim() }?.firstOrNull { it.startsWith("couchtv_token=") }?.let { return it.substringAfter('=') }
         return null
     }
+
+    /** Sent to this TV, by a page of this TV (RequestRules). */
+    private fun ours(s: IHTTPSession) = RequestRules.ownHost(s.headers["host"]) && RequestRules.sameOrigin(s.headers["origin"], s.headers["host"])
 
     private fun authed(s: IHTTPSession) = Auth.valid(tokenOf(s))
 
@@ -69,8 +91,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
      * the page already has them, and refreshing it from its own save would only repeat work.
      */
     private fun refreshHomeAfter(s: IHTTPSession) {
-        // The socket's own address: a "remote-addr" header sent by the client replaces NanoHTTPD's.
-        val from = s.remoteIpAddress ?: return
+        val from = peerOf(s) ?: return
         if (from != "127.0.0.1" && from != "::1" && !from.startsWith("0:0:0:0:0:0:0:1")) HomeActivity.refresh()
     }
 
@@ -83,6 +104,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         // on a kept-alive connection (seen in testing after a 401).
         bodies[s] = readBody(s)
         if (m == Method.OPTIONS) return newFixedLengthResponse(Response.Status.NO_CONTENT, "text/plain", "")
+        if (m == Method.POST && (s.headers["content-length"]?.toLongOrNull() ?: 0L) > 0 && !RequestRules.isJson(s.headers["content-type"])) throw ApiError(415, "send JSON (Content-Type: application/json)")
         // open endpoints
         when (path) {
             "/api/health" -> {
@@ -93,16 +115,19 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             }
             "/api/pair/start" -> {
                 if (m != Method.POST) throw ApiError(405, "POST only")
-                Auth.newPin()
+                pairLocked(peerOf(s))?.let { return it }
+                Auth.pinForQr(minLeft = 90)   // the code someone may be typing is not swapped; at least 90 s to do so
                 App.showPin()
-                return json(200, ok().put("digits", 6).put("expires_in", 180).put("note", "The code is on the TV now."))
+                return json(200, ok().put("digits", 6).put("expires_in", Auth.pinSecondsLeft()).put("note", "The code is on the TV now."))
             }
             "/api/pair" -> {
                 if (m != Method.POST) throw ApiError(405, "POST only")
                 val b = body(s)
+                pairLocked(peerOf(s))?.let { return it }
                 Thread.sleep(400)   // slows guessing a little more
-                val token = Auth.pair(b.optString("pin"), b.optString("name").ifEmpty { null })
-                    ?: return json(401, err(if (Auth.currentPin() == null) "That code has expired. Ask the TV for a new one." else "That code is not right. Check the TV."))
+                val token = Auth.pair(b.optString("pin"), b.optString("name").ifEmpty { null }, peerOf(s))
+                    ?: return pairLocked(peerOf(s)) ?: if (Auth.currentPin() == null) json(401, err("That code has expired. Ask the TV for a new one.").put("error_key", "code_gone"))
+                    else json(401, err("That code is not right. Check the TV.").put("error_key", "code_wrong"))
                 Now.push()
                 return json(200, ok().put("token", token))
             }
@@ -178,7 +203,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                 // Kids mode: moving this TV away from a kids profile needs the parent PIN (docs/CONFIG.md)
                 val was = Now.who
                 if (was != next && Kids.isKid(was)) {
-                    val addr = s.remoteIpAddress ?: ""
+                    val addr = peerOf(s) ?: ""
                     if (Kids.lockedOut(addr)) throw ApiError(429, "Too many wrong PINs. Wait a few minutes and try again.")
                     if (!Kids.verify(was, b.optString("pin"))) { Kids.wrongPin(addr); throw ApiError(403, "The parent PIN is needed for that.") }
                 }
@@ -192,7 +217,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                 json(200, ok().put("kids", Kids.list()).put("people", list))
             }
             "POST /api/kids" -> {
-                val r = Kids.change(body(s), s.remoteIpAddress ?: "")
+                val r = Kids.change(body(s), peerOf(s) ?: "")
                 if (r != null) json(r.first, err(r.second)) else { Now.push(); refreshHomeAfter(s); json(200, ok().put("kids", Kids.list())) }
             }
             "GET /api/sleep" -> json(200, ok().put("ends", Now.sleepEnds?.let { Now.iso(it) } ?: JSONObject.NULL))
@@ -258,7 +283,9 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             // Step-by-step handshake with every packet logged (tag couchtv.adb, "diag:"). See AdbDiag.
             "POST /api/adb/diag" -> {
                 val b = body(s)
-                AdbDiag.start(b.optString("host").ifEmpty { "127.0.0.1" }, b.optInt("port", 5555), b.optInt("wait", 90).coerceIn(5, 300))
+                val host = b.optString("host").trim().ifEmpty { "127.0.0.1" }
+                if (host !in setOf("127.0.0.1", "localhost", "::1")) throw ApiError(400, "diag host must be loopback")
+                AdbDiag.start(host, b.optInt("port", 5555), b.optInt("wait", 90).coerceIn(5, 300))
                 json(200, ok().put("note", "started; read GET /api/adb/diag or logcat -s couchtv.adb"))
             }
             "GET /api/adb/diag" -> json(200, ok().put("running", AdbDiag.running).put("lines", JSONArray(AdbDiag.lines)))
@@ -284,7 +311,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
                     if (now - lastHomeChange < 2_000) throw ApiError(429, "too soon: wait a moment and try again")
                     lastHomeChange = now
                     App.setHomeEnabled(App.instance, on)
-                    Log.i(TAG, "use as home screen switched ${if (on) "on" else "off"} over the API from ${s.remoteIpAddress}")
+                    Log.i(TAG, "use as home screen switched ${if (on) "on" else "off"} over the API from ${peerOf(s)}")
                 }
                 FireHome.poke()
                 json(200, homeState())
@@ -351,7 +378,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
      * the remote needs for names and colours. Before, the phone was told only about the apps in that table.
      */
     private fun phoneApps(): JSONArray {
-        val inst = Tv.installed(); val pm = App.instance.packageManager
+        val inst = Tv.installed()
         val out = JSONArray(); val seen = HashSet<String>()
         fun add(pkg: String, name: String) {
             if (pkg == BuildConfig.APPLICATION_ID || pkg !in inst || !seen.add(pkg)) return
@@ -361,7 +388,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
         }
         val order = appOrder().optJSONArray("apps") ?: JSONArray()
         for (i in 0 until order.length()) order.optJSONObject(i)?.let { add(it.optString("package"), it.optString("name")) }
-        if (out.length() == 0) Tv.tvLaunchables().forEach { add(it.activityInfo.packageName, it.loadLabel(pm).toString()) }   // the home has not told us its order yet
+        if (out.length() == 0) AppList.all().forEach { add(it.pkg, it.label) }   // the home has not told us its order yet
         Apps.ALL.forEach { a -> if (a.pkg !in seen) out.put(JSONObject().put("id", a.id).put("name", a.name).put("package", a.pkg).put("colour", a.colour)
             .put("installed", a.id == "home" || a.pkg in inst)) }
         return out
@@ -613,6 +640,19 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
     private fun json(status: Int, o: JSONObject): Response =
         newFixedLengthResponse(Status(status), "application/json", o.toString()).noStore()
 
+    /** 429 while this phone, or everyone, has to wait after too many wrong codes (Auth, PairLock); null: go on. */
+    private fun pairLocked(addr: String?): Response? {
+        val left = Auth.lockedFor(addr)
+        if (left <= 0) return null
+        val min = (left + 59) / 60
+        return json(429, err("Too many wrong codes. Wait $min min.").put("error_key", "code_wait").put("retry_after", left).put("minutes", min))
+    }
+
+    /** this install's tag for www/tv (StaticTag): the version code and when it was installed or updated */
+    private val tvTag: String by lazy {
+        val pi = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0) }.getOrNull()
+        StaticTag.of(BuildConfig.VERSION_CODE.toLong(), pi?.lastUpdateTime ?: 0L)
+    }
     private fun Response.noCache() = apply { addHeader("Cache-Control", "no-cache") }
     private fun Response.noStore() = apply { addHeader("Cache-Control", "no-store") }
 

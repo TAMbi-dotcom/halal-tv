@@ -81,6 +81,7 @@
       { id: "mock/hdmi4", label: "HDMI 4", type: "hdmi", devices: ["Apple TV"] }
     ].slice(0, Math.max(1, Math.min(4, parseInt(arg("inputs"), 10) || 4)));
   }
+  if (arg("inputtile")) cfg.home.input_tile = arg("inputtile") !== "off";   // home.input_tile (couch-tv #154)
   if (arg("picture")) cfg.tvs[0].picture_modes = ["Calibrated", "Dynamic"];
   if (arg("look")) cfg.home.look = arg("look");
   if (arg("idle")) cfg.home.idle_photo_seconds = arg("idle") === "off" ? 0 : Number(arg("idle"));

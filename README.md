@@ -43,7 +43,9 @@ more languages.
   uninstalled, and one button brings them back. YouTube stays.
 - **A welcome at the first start:** language, city, a check against your mosque's timetable, the Home
   button, reminders over films, and a QR code that turns the phone into the remote. Two minutes.
-- **Phone remote** (a web page, no app store) for iPhone and Android.
+- **Phone remote** (a web page, no app store) for iPhone and Android, with a keyboard for the search boxes.
+- **HDMI and the other inputs** behind one tile, on a TV that has them.
+- **Light on weak boxes:** the home measures how fast the box draws and turns on a lighter look by itself.
 - **Updates in one press**, offered on the TV when a new version is out. Settings stay.
 - **Box clean-up:** switches off the maker's tracking, adverts and pushed services (see below).
 - Everything else from couch-tv: your apps in your order, Keep watching, quick buttons, settings on
@@ -158,7 +160,9 @@ couch-tv updates: [UPSTREAM.md](UPSTREAM.md). Who made what, and under which lic
   Они не удаляются и возвращаются одной кнопкой. YouTube остаётся.
 - **Приветствие при первом запуске:** язык, город, сверка с расписанием мечети, кнопка «Домой»,
   напоминания поверх фильмов и QR-код, который превращает телефон в пульт. Две минуты.
-- **Пульт на телефоне** (веб-страница, без магазина приложений) для iPhone и Android.
+- **Пульт на телефоне** (веб-страница, без магазина приложений) для iPhone и Android, с клавиатурой для строк поиска.
+- **HDMI и другие входы** за одной плиткой, если они есть у телевизора.
+- **Лёгкий на слабых приставках:** экран сам измеряет, как быстро рисует приставка, и включает облегчённый вид.
 - **Обновление в одно нажатие:** телевизор сам предложит новую версию. Настройки сохраняются.
 - Всё остальное из couch-tv: ваши приложения в вашем порядке, «Продолжить просмотр», быстрые кнопки,
   настройки прямо на телевизоре.
