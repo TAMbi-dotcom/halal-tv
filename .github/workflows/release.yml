@@ -27,6 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -46,7 +47,7 @@ jobs:
           printf '%s' "$DEBUG_KEYSTORE" | base64 -d > "$RUNNER_TEMP/ci.keystore"
           echo "COUCHTV_KEYSTORE=$RUNNER_TEMP/ci.keystore" >> "$GITHUB_ENV"
       - name: Build the TV apps
-        run: sh scripts/build-apk.sh
+        run: sh scripts/build-apk.sh || { sleep 90; sh scripts/build-apk.sh; }   # once more if a download was refused
       - name: Name the files
         run: |
           mkdir -p out

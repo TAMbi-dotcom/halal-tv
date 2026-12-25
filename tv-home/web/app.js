@@ -4831,7 +4831,7 @@
   // The focused tile's sway and glint play for a few seconds once the remote has rested, then hold still: a running
   // animation makes the TV draw the whole screen on every frame, and started on the press itself it was drawn all through
   // a move along the row (from couch-tv, docs/PERFORMANCE.md there).
-  var SETTLE_MS = 6000, HOLD_MS = 900, settleTimer = 0;
+  var SETTLE_MS = 6000, REST_MS = 900, settleTimer = 0;
   function unsettle() {
     var c = document.documentElement.classList;
     if (!c.contains("settled")) c.add("settled");
@@ -4839,7 +4839,7 @@
     settleTimer = setTimeout(function () {
       c.remove("settled");
       settleTimer = setTimeout(function () { c.add("settled"); }, SETTLE_MS);
-    }, HOLD_MS);
+    }, REST_MS);
   }
   unsettle();
 

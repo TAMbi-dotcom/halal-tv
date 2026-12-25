@@ -25,6 +25,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle   # Maven Central turns busy GitHub computers away now and then (429): what is kept is not asked for again
 
       - uses: actions/setup-node@v4
         with:
@@ -61,7 +62,7 @@ jobs:
           fi
 
       - name: Build the TV apps
-        run: sh scripts/build-apk.sh
+        run: sh scripts/build-apk.sh || { sleep 90; sh scripts/build-apk.sh; }   # once more if a download was refused
 
       - name: On-TV app unit tests
         run: tv-home/android/gradlew -p on-tv/android --no-daemon -q testDebugUnitTest

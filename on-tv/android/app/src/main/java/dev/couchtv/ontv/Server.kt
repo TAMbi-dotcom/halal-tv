@@ -45,7 +45,7 @@ class Server(private val ctx: Context, port: Int) : NanoWSD(port) {
             else -> staticOrIndex("www/remote", uri.removePrefix("/"), inject = true)
         }
     } catch (e: ApiError) {
-        json(e.status, err(e.message ?: "error"))
+        json(e.status, err(e.message ?: "error").also { o -> e.key?.let { o.put("error_key", it) } })
     } catch (e: Exception) {
         Log.w(TAG, "request ${s.uri}", e)
         json(500, err(e.message ?: e.javaClass.simpleName))

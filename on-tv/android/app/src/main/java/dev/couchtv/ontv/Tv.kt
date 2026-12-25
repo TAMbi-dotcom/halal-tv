@@ -15,7 +15,8 @@ import android.content.pm.PackageManager
 import org.json.JSONArray
 import org.json.JSONObject
 
-class ApiError(val status: Int, message: String) : Exception(message)
+/** key: the message's name in the phone remote's words (remote/src/i18n.js), so it comes in the phone's language. */
+class ApiError(val status: Int, message: String, val key: String? = null) : Exception(message)
 
 /**
  * Everything the bridge does to the TV, done on the TV itself. Plain Android calls where an app is
@@ -36,7 +37,7 @@ object Tv {
         // Never pop "Allow debugging?" on the TV from a phone tap: the first connection is started
         // on purpose, from setup. After that, reconnecting is silent.
         if (!Adb.connected && (!(Adb.everAllowed || Adb.paired) || !Adb.ensure())) throw ApiError(503,
-            "$what needs ADB on the TV. Open Halal TV on the TV and connect it (see the setup page).")
+            "$what in other apps needs USB debugging on the TV. Volume, Home and opening apps work without it.", "err_need_debug")
     }
 
     // ---------- keys and text ----------
@@ -47,6 +48,8 @@ object Tv {
         // media keys always go Android's own way to the session that is playing (no ADB needed, and
         // the ADB key shell was seen holding a key back until the next one on an Android 14 emulator)
         if (code in MEDIA_CODES) { mediaLocal(code); return code }
+        // Halal TV: our own home is ours to press keys in, with no debugging at all
+        if (!Adb.connected && HomeActivity.press(code, hold)) return code
         needAdb("Pressing keys")
         Adb.quick(if (hold) "input keyevent --longpress $code" else "input keyevent $code")
         return code

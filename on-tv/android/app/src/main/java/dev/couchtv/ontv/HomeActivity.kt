@@ -487,6 +487,22 @@ class HomeActivity : Activity() {
             refresher.postDelayed(refreshNow, 400)
         }
 
+        /**
+         * The phone remote's arrows, OK and Back while the home is in front: pressed in this app's own window, so they need no
+         * debugging. False: another screen is in front (another app takes keys only from Android itself), or no such key.
+         */
+        fun press(code: String, hold: Boolean): Boolean {
+            val a = shown?.get()?.takeIf { it.front && it.ready } ?: return false
+            val k = KeyEvent.keyCodeFromString(code)
+            if (k !in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU)) return false
+            refresher.post {
+                a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k))
+                refresher.postDelayed({ a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k)) }, if (hold) 800 else 40)
+            }
+            return true
+        }
+
         /** What onNewIntent does, for when the home came back without a new intent (FireHome.bringForward). */
         fun home() {
             refresher.post {

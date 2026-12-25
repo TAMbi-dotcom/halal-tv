@@ -48,11 +48,14 @@ object Store {
     fun weather(): JSONObject = (str("weather")?.let { runCatching { JSONObject(it) }.getOrNull() })
         ?: JSONObject().put("lat", 36.8969).put("lon", 30.7133).put("place", "Antalya").put("timezone", "Europe/Istanbul")   // Halal TV: Antalya until a place is chosen
 
-    /** Where shows stream (JustWatch): the setup page's Country; without it, the TV's own region when
-     *  the TV is not in English (a German TV in Germany: DE, issue #23), else AU. */
-    fun country(): String = str("country")?.takeIf { Regex("[A-Z]{2}").matches(it) }
-        ?: java.util.Locale.getDefault().takeIf { it.language != "en" }?.country?.takeIf { Regex("[A-Z]{2}").matches(it) }
-        ?: "AU"
+    /** Where shows stream (JustWatch): the setup page's Country; without it, the country of the city chosen for the
+     *  prayer times (Halal TV), then the TV's own region. */
+    fun country(): String {
+        val two = Regex("[A-Z]{2}")
+        return str("country")?.takeIf { two.matches(it) }
+            ?: (readJson("home-settings.json") as? JSONObject)?.optJSONObject("place")?.optString("country")?.takeIf { two.matches(it) }
+            ?: java.util.Locale.getDefault().country?.takeIf { two.matches(it) } ?: "TR"
+    }
 
     /** The public config the TV home and the phone remote read (same shape as the computer bridge). */
     fun publicConfig(): JSONObject = JSONObject()
@@ -66,6 +69,8 @@ object Store {
         }))
         .put("default_tv", TV_ID)
         .put("mode", "on-tv")
+        // the phone remote hides its Ask button and the ideas until somebody has set the assistant up
+        .put("ask", JSONObject().put("enabled", Ask.enabled))
         // hi_res: the 4K copies of the photos are not in this app (build.gradle.kts, copyWeb).
         // inputs: HDMI ports pinned as dock tiles, in the TV home's home.inputs shape (docs/CONFIG.md),
         // left out when none are set.

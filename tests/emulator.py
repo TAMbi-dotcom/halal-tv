@@ -197,7 +197,7 @@ def tv(api, kind, apk):
 
 def note_over_app(d):
     """Pairs like a phone, then hands the app a prayer note for a few seconds from now while Settings is open."""
-    import urllib.request
+    import urllib.error, urllib.request
     d.adb("forward", "tcp:15400", "tcp:5400")
     def call(path, data=None, token=""):
         r = urllib.request.Request("http://127.0.0.1:15400" + path, None if data is None else json.dumps(data).encode(), {"content-type": "application/json", "cookie": "couchtv_token=" + token})
@@ -207,12 +207,19 @@ def note_over_app(d):
         code = next((re.sub(r"\D", "", t) for t in d.texts() if re.fullmatch(r"\d{3}\s?\d{3}", t.strip())), ""); check("the code for a phone is on the TV", len(code) == 6, d.texts()[:8])
         token = call("/api/pair", {"pin": code, "name": "Test"})["token"]
         check("the phone remote answers", call("/api/now", token=token).get("ok") is not False)
+        d.sh(f"am start -n {PKG}/{CLS}.StartActivity"); time.sleep(4); a = d.adb("exec-out", "screencap", "-p", binary=True)
+        call("/api/key", {"key": "down"}, token); call("/api/key", {"key": "right"}, token); time.sleep(1.5); b = d.adb("exec-out", "screencap", "-p", binary=True)
+        (OUT / "12-phone-arrows.png").write_bytes(b); check("the phone's arrows move the home with no debugging", a != b and len(b) > 1000)
+        d.sh("am start -a android.settings.SETTINGS", ok=False); time.sleep(3)
+        try: call("/api/key", {"key": "down"}, token); said = "ok"
+        except urllib.error.HTTPError as e: said = json.loads(e.read()).get("error_key")
+        check("over another app the phone is told what the arrows need", said == "err_need_debug", said)
         remote_pictures(token)
         now = int(d.sh("date +%s")) * 1000
         call("/api/prayer", {"items": [{"at": now + 6000, "text": "Asr, 15:33"}]}, token)
-        for app in ("com.google.android.youtube.tv", "com.android.traceur"):      # not Settings: from Android 12 on it hides what other apps draw over it
-            if "events injected: 1" in d.sh(f"monkey -p {app} 1", ok=False).lower(): break
-        say("over", d.front()); import io; from PIL import Image
+        # not over Settings where there is another app: from Android 12 on it hides what others draw over it
+        if "events injected: 1" not in d.sh("monkey -p com.google.android.youtube.tv 1", ok=False).lower(): d.sh("am start -a android.settings.SETTINGS", ok=False)
+        time.sleep(1); say("over", d.front()); import io; from PIL import Image
         seen = 0                                                                 # the app looks every 15 seconds, and the line stays for ten
         for i in range(34):
             png = d.adb("exec-out", "screencap", "-p", binary=True)

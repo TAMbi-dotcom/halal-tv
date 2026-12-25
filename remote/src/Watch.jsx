@@ -45,7 +45,7 @@ function Poster({ show, sub, onPlay, onRemove, dim }) {
   );
 }
 
-export function Watch({ pull, people, who, recs, cont: contIn, apps, hidden, screens, serviceName, onPlay, onRemove, onLaunch, onScreen, wide }) {
+export function Watch({ ideas = true, pull, people, who, recs, cont: contIn, apps, hidden, screens, serviceName, onPlay, onRemove, onLaunch, onScreen, wide }) {
   const cont = contIn || [];
   const picks = (recs?.picks || []).filter((s) => s.playable !== false);
   const ready = (screens || []).filter((s) => s.ready);
@@ -79,7 +79,7 @@ export function Watch({ pull, people, who, recs, cont: contIn, apps, hidden, scr
         </div>
       </section>
 
-      <section>
+      {(ideas || picks.length > 0) && <section>
         <h3>{t('ideas_tonight')}</h3>
         {!showPicks ? (
           <button className="row-btn cell" onClick={() => { tick(); setShowPicks(true); }}>
@@ -92,7 +92,7 @@ export function Watch({ pull, people, who, recs, cont: contIn, apps, hidden, scr
             {picks.map((s) => <Poster key={`${s.title}-p`} show={s} onPlay={onPlay} sub={tBridge(s.reason_key, s.reason_vars, s.reason)} />)}
           </div>
         ) : <p className="empty">{recs === false ? t('couldnt_load_ideas') : recs ? t('no_ideas') : t('loading')}</p>}
-      </section>
+      </section>}
 
       {ready.length > 0 && (
         <section>
