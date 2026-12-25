@@ -140,11 +140,16 @@ class HomeActivity : Activity() {
         val low = Device.weak(this)
         val wide = minOf(if (low) 960 else 1280, v.width)
         runCatching {
-            val b = Bitmap.createBitmap(wide, wide * v.height / v.width, if (low) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888)
+            // copied in full colour and made small after: Android 9 answers "unknown error" to a 16 bit picture
+            val b = Bitmap.createBitmap(wide, wide * v.height / v.width, Bitmap.Config.ARGB_8888)
             android.view.PixelCopy.request(window, b, { res ->
-                if (res == android.view.PixelCopy.SUCCESS && turn == leaving && !front) { copy = b; copyAt = now(); if (stopped) layCover() } else b.recycle()
+                if (res != android.view.PixelCopy.SUCCESS) android.util.Log.i("couchtv.home", "no picture of the home: $res")
+                if (res == android.view.PixelCopy.SUCCESS && turn == leaving && !front) {
+                    copy = (if (low) b.copy(Bitmap.Config.RGB_565, false)?.also { b.recycle() } else null) ?: b
+                    copyAt = now(); if (stopped) layCover()
+                } else b.recycle()
             }, main)
-        }
+        }.onFailure { android.util.Log.i("couchtv.home", "no picture of the home: ${it.message}") }
     }
     private fun now() = android.os.SystemClock.elapsedRealtime()
 

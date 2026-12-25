@@ -169,8 +169,12 @@ def flat(png):
 def pair(d, name):
     """Pairs like a phone: asks for the code, reads it off the TV and sends it back."""
     d.adb("forward", "tcp:15400", "tcp:5400")
-    call("/api/pair/start", {}); time.sleep(4); d.shot(name)
-    code = next(("".join(m.groups()) for m in (re.search(r"(?:^|\s)(\d{3})\s?(\d{3})$", t.strip()) for t in d.texts()) if m), ""); check("the code for a phone is on the TV", len(code) == 6, d.texts()[:8])
+    call("/api/pair/start", {}); time.sleep(4); d.shot(name); code, seen = "", []
+    for _ in range(6):   # a slow emulator has the screen up later
+        seen = d.texts(); code = next(("".join(m.groups()) for m in (re.search(r"(?:^|\s)(\d{3})\s?(\d{3})$", t.strip()) for t in seen) if m), "")
+        if code: break
+        time.sleep(2)
+    check("the code for a phone is on the TV", len(code) == 6, seen[:8])
     return call("/api/pair", {"pin": code, "name": "Test"})["token"]
 
 
@@ -249,15 +253,15 @@ def way_back(d):
     for how in ("", "RUNNING_CRITICAL"):
         d.sh("am start -a android.settings.SETTINGS", ok=False); time.sleep(5)
         if how: say("the page's memory is taken:", d.sh(f"am send-trim-memory {PKG} {how}", ok=False)[-160:] or "yes"); time.sleep(2)
-        d.sh("input keyevent KEYCODE_HOME"); shots, t = [], time.time()
-        while time.time() - t < 5:
-            png = d.adb("exec-out", "screencap", "-p", binary=True); shots.append((round(time.time() - t, 1), flat(png), png))
-        first = next((i for i, x in enumerate(shots) if d.front().startswith(PKG)), 0)
-        for i, x in enumerate(shots[:4]): (OUT / f"13-back{'-released' if how else ''}-{i}.png").write_bytes(x[2])
-        empty = [x[0] for x in shots[first:] if x[1]]
-        check("no empty screen on the way back" + (" after the page was let go" if how else ""), not empty, f"pictures at {[x[0] for x in shots]}, empty at {empty}")
+        d.sh("input keyevent KEYCODE_HOME"); shots, t, ours = [], time.time(), False
+        while time.time() - t < 6:
+            ours = ours or d.front().startswith(PKG)   # before that, what is empty is the TV's own home coming and going
+            png = d.adb("exec-out", "screencap", "-p", binary=True); shots.append((round(time.time() - t, 1), ours and flat(png), png, ours))
+        for i, x in enumerate(shots[:5]): (OUT / f"13-back{'-released' if how else ''}-{i}.png").write_bytes(x[2])
+        empty = [x[0] for x in shots if x[1]]
+        check("no empty screen on the way back" + (" after the page was let go" if how else ""), ours and not empty, f"pictures at {[x[0] for x in shots]}, ours from {next((x[0] for x in shots if x[3]), None)}, empty at {empty}")
         time.sleep(4)
-    said = [l[-120:] for l in d.adb("logcat", "-d", "-s", "couchtv.home:*", ok=False).splitlines() if "released" in l]; say("log:", said[-2:])
+    say("log:", [l[-120:] for l in d.adb("logcat", "-d", "-s", "couchtv.home:*", ok=False).splitlines() if "couchtv.home" in l][-6:])
 
 
 def standby(d):
