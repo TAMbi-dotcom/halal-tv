@@ -23,6 +23,24 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
+/** Which version is newer, as a plain rule (WelcomeRulesTest). */
+object UpdateRules {
+    /** True when version a is newer than b ("v0.4" > "0.3", "0.10" > "0.9"). */
+    fun newer(a: String, b: String): Boolean {
+        val x = parts(a)
+        val y = parts(b)
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val p = x.getOrElse(i) { 0 }
+            val q = y.getOrElse(i) { 0 }
+            if (p != q) return p > q
+        }
+        return false
+    }
+
+    private fun parts(v: String) = v.trim().removePrefix("v").split('.', '-', '+')
+        .map { s -> s.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
+}
+
 /**
  * Updates from Halal TV's own GitHub releases, put on by the TV itself: Home settings, Updates, one press
  * (window.TVUP, the page side is couch-tv's). No computer and no ADB. Once a week, while the home is on
@@ -67,21 +85,6 @@ object Update {
     private fun repo(): String? = BuildConfig.UPDATE_REPO.takeIf { REPO.matches(it) }
     private fun current(): String = BuildConfig.VERSION_NAME
 
-    /** True when version a is newer than b ("v0.4" > "0.3", "0.10" > "0.9"). */
-    fun newer(a: String, b: String): Boolean {
-        val x = parts(a)
-        val y = parts(b)
-        for (i in 0 until maxOf(x.size, y.size)) {
-            val p = x.getOrElse(i) { 0 }
-            val q = y.getOrElse(i) { 0 }
-            if (p != q) return p > q
-        }
-        return false
-    }
-
-    private fun parts(v: String) = v.trim().removePrefix("v").split('.', '-', '+')
-        .map { s -> s.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
-
     /** Everything the page shows in Home settings, Updates. */
     fun state(ctx: Context): String {
         val s = store(ctx)
@@ -89,14 +92,14 @@ object Update {
         val refused = latest.isNotEmpty() && s.getString("other_key", "") == latest
         // a release whose app turned out to be no newer than this one (its versionCode not raised)
         val stale = latest.isNotEmpty() && s.getString("not_newer", "") == latest
-        val offered = latest.isNotEmpty() && newer(latest, current()) && !s.getString("url", "").isNullOrEmpty() && !refused && !stale
+        val offered = latest.isNotEmpty() && UpdateRules.newer(latest, current()) && !s.getString("url", "").isNullOrEmpty() && !refused && !stale
         return JSONObject()
             .put("supported", repo() != null)
             .put("current", current())
             .put("latest", latest)
             .put("title", s.getString("title", "") ?: "")
             .put("available", offered)
-            .put("refused", refused && newer(latest, current()))   // that release is signed with another key
+            .put("refused", refused && UpdateRules.newer(latest, current()))   // that release is signed with another key
             .put("checked", s.getLong("checked", 0L))
             .put("auto", s.getBoolean("auto", false))
             // the household has answered "tell me about new versions?" (on the TV or at setup)
@@ -180,7 +183,7 @@ object Update {
             busy = ""
             changed(app)
             // an update installed earlier leaves its copy behind: tidy it away
-            if (!newer(s.getString("latest", "") ?: "", current())) File(app.cacheDir, "update").deleteRecursively()
+            if (!UpdateRules.newer(s.getString("latest", "") ?: "", current())) File(app.cacheDir, "update").deleteRecursively()
         }
     }
 
@@ -190,7 +193,7 @@ object Update {
         val s = store(app)
         val url = s.getString("url", "") ?: ""
         val latest = s.getString("latest", "") ?: ""
-        if (busy.isNotEmpty() || repo() == null || url.isEmpty() || !newer(latest, current())) return
+        if (busy.isNotEmpty() || repo() == null || url.isEmpty() || !UpdateRules.newer(latest, current())) return
         val pm = app.packageManager
         if (!canInstall(app)) {
             // Android's "install unknown apps" switch for this app, where the TV has that screen.

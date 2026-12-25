@@ -9,7 +9,7 @@
     var l = null;
     try { l = localStorage.getItem('tv.lang'); if (!l || l === 'auto') l = localStorage.getItem('tv.lang.tv'); } catch (e) { }
     l = l || navigator.language || 'en';
-    return /^ru/i.test(l) ? 'ru' : (/^ar/i.test(l) ? 'ar' : 'en');
+    return /^ru/i.test(l) ? 'ru' : (/^ar/i.test(l) ? 'ar' : (/^tr/i.test(l) ? 'tr' : 'en'));
   })();
   var TR = {
     ru: { 'Pair this phone': 'Подключите этот телефон', 'Type the 6 digit code shown on the TV.': 'Введите код из 6 цифр с экрана телевизора.',
@@ -23,7 +23,13 @@
       'Pair': 'إقران', 'Show a code on the TV': 'اعرض رمزًا على التلفاز', 'Asking the TV…': 'جارٍ سؤال التلفاز…',
       'The code is on the TV now.': 'الرمز ظاهر الآن على التلفاز.', 'The TV did not answer.': 'لم يستجب التلفاز.',
       'Can’t reach the TV.': 'تعذّر الوصول إلى التلفاز.', 'The code has 6 digits.': 'الرمز مكوّن من 6 أرقام.',
-      'Pairing…': 'جارٍ الإقران…', 'Paired.': 'تم الإقران.', 'That did not work.': 'لم ينجح ذلك.' }
+      'Pairing…': 'جارٍ الإقران…', 'Paired.': 'تم الإقران.', 'That did not work.': 'لم ينجح ذلك.' },
+    tr: { 'Pair this phone': 'Bu telefonu bağlayın', 'Type the 6 digit code shown on the TV.': 'Televizyondaki 6 haneli kodu yazın.',
+      'This phone needs to pair with the TV again.': 'Bu telefonun televizyona yeniden bağlanması gerekiyor.', 'Code from the TV': 'Televizyondaki kod',
+      'Pair': 'Bağla', 'Show a code on the TV': 'Televizyonda kod göster', 'Asking the TV…': 'Televizyona soruluyor…',
+      'The code is on the TV now.': 'Kod şimdi televizyonda.', 'The TV did not answer.': 'Televizyon yanıt vermedi.',
+      'Can’t reach the TV.': 'Televizyona ulaşılamıyor.', 'The code has 6 digits.': 'Kod 6 hanelidir.',
+      'Pairing…': 'Bağlanıyor…', 'Paired.': 'Bağlandı.', 'That did not work.': 'Olmadı.' }
   };
   function tr(s) { return (TR[LANG] && TR[LANG][s]) || s; }
   var token = null;
@@ -45,7 +51,7 @@
       init.headers = h;
     }
     return realFetch(input, init).then(function (r) {
-      if (r.status === 401 && isApi(url) && !isPair(url)) showPairing(tr('This phone needs to pair with the TV again.'));
+      if (r.status === 401 && isApi(url) && !isPair(url) && !joining) showPairing(tr('This phone needs to pair with the TV again.'));
       return r;
     });
   };
@@ -104,6 +110,19 @@
     });
   }
 
+  // The QR code on the TV carries the address and the code (#pin=123456, never sent to a server): the phone
+  // pairs by itself, nothing to type. A code that has run out brings the usual screen.
+  var joining = false;
+  function join(pin) {
+    joining = true;
+    realFetch('/api/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: pin, name: (navigator.platform || 'Phone') }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j.ok && j.token) { save(j.token); location.reload(); } else { joining = false; showPairing(j.error); } })
+      .catch(function () { joining = false; showPairing(tr('Can’t reach the TV.')); });
+  }
+  var scanned = /[#&]pin=(\d{6})\b/.exec(location.hash);
+  if (scanned) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+
   window.couchTv = { token: function () { return token; }, pair: showPairing };
-  if (!token) showPairing();
+  if (!token) { if (scanned) join(scanned[1]); else showPairing(); }
 })();

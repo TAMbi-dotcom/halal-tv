@@ -22,6 +22,7 @@
     var all = window.HALAL_WELCOME_WORDS || {}, s = (all[lang()] || {})[k];
     if (s == null) s = (all.en || {})[k];
     if (s == null) s = k;
+    s = s.replace(/Wi-Fi/g, "Wi\u2011Fi");   // never broken at the end of a line
     return vars ? s.replace(/\{(\w+)\}/g, function (m, x) { return vars[x] != null ? vars[x] : m; }) : s;
   }
   function call(name) {   // window.TVOS from a page: a missing method (an older app, a browser) is simply no answer
