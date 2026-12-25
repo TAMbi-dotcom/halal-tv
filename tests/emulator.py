@@ -157,7 +157,7 @@ def pair(d, name):
     """Pairs like a phone: asks for the code, reads it off the TV and sends it back."""
     d.adb("forward", "tcp:15400", "tcp:5400")
     call("/api/pair/start", {}); time.sleep(4); d.shot(name)
-    code = next((re.sub(r"\D", "", t) for t in d.texts() if re.fullmatch(r"\d{3}\s?\d{3}", t.strip())), ""); check("the code for a phone is on the TV", len(code) == 6, d.texts()[:8])
+    code = next(("".join(m.groups()) for m in (re.search(r"(?:^|\s)(\d{3})\s?(\d{3})$", t.strip()) for t in d.texts()) if m), ""); check("the code for a phone is on the TV", len(code) == 6, d.texts()[:8])
     return call("/api/pair", {"pin": code, "name": "Test"})["token"]
 
 
@@ -253,17 +253,21 @@ def note_over_app(d):
         # not over Settings where there is another app: from Android 12 on it hides what others draw over it
         if "events injected: 1" not in d.sh("monkey -p com.google.android.youtube.tv 1", ok=False).lower(): d.sh("am start -a android.settings.SETTINGS", ok=False)
         time.sleep(1); say("over", d.front()); import io; from PIL import Image
-        seen = 0                                                                 # the app looks every 15 seconds, and the line stays for ten
-        for i in range(34):
-            png = d.adb("exec-out", "screencap", "-p", binary=True)
+        seen, first, last = 0, 0, 0                                              # the app looks every 15 seconds, and the line stays for ten
+        i, end = 0, time.time() + 50
+        while time.time() < end and i < 90:
+            i += 1; png = d.adb("exec-out", "screencap", "-p", binary=True)
             try: corner = Image.open(io.BytesIO(png)).convert("RGB").crop((1200, 0, 1920, 260))
             except Exception: continue
             if i % 8 == 4: (OUT / f"11-over-{i}.png").write_bytes(png)
             # the line's gold (236, 201, 128), also seen through: Android 12 draws such a window at 80%
             gold = sum(1 for r, g, b in corner.getdata() if r > 165 and 22 <= r - g <= 44 and 46 <= g - b <= 84)
-            if gold > 60: seen += 1; (OUT / f"11-note-{seen}.png").write_bytes(png)
-            time.sleep(0.4)
-        check("a prayer line shows over another app", seen >= 5, f"in {seen} pictures of 34")
+            if gold > 60:
+                seen += 1; last = time.time(); first = first or last
+                if seen <= 6: (OUT / f"11-note-{seen}.png").write_bytes(png)
+            elif seen and time.time() - last > 3: break                           # it has gone
+            time.sleep(0.3)
+        check("a prayer line shows over another app", seen and last - first > 6, f"for {last - first:.0f} s")
     except Exception as e: check("pairing and the prayer note", False, repr(e))
     d.sh("input keyevent KEYCODE_HOME"); time.sleep(3)
 
